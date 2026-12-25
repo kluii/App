@@ -25,7 +25,7 @@ import { authClient } from '~/lib/auth-client'
 import { getMe, getHubApps } from '~/lib/api-client'
 import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
 import { generateAuroraAscii } from '~/lib/ascii-art'
-import type { HubAppDTO } from '~/types/auth'
+import type { HubAppDTO, UserDTO } from '~/types/auth'
 
 export const Route = createFileRoute('/')({
   component: HubPage,
@@ -354,6 +354,98 @@ function AppRow({ app }: { app: HubAppDTO }) {
 }
 
 // ---------------------------------------------------------------------------
+// User menu (avatar dropdown)
+// ---------------------------------------------------------------------------
+
+function UserMenu({
+  user,
+  isAdmin,
+  onSignOut,
+}: {
+  user: UserDTO
+  isAdmin: boolean
+  onSignOut: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Close on outside click or Escape.
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const itemClass =
+    'flex items-center gap-2.5 px-4 py-2 text-sm text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)]'
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Mon compte"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center rounded-full transition-opacity hover:opacity-80"
+      >
+        <Avatar userId={user.id} name={user.name} size={28} />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] py-1.5 shadow-xl"
+        >
+          <div className="mb-1 border-b border-[var(--color-border)] px-4 py-2.5">
+            <p className="truncate text-sm font-medium text-[var(--color-fg)]">{user.name}</p>
+            <p className="truncate text-xs text-[var(--color-muted)]">{user.email}</p>
+          </div>
+          <Link to="/account" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+            <User size={15} strokeWidth={1.5} />
+            Mon compte
+          </Link>
+          {isAdmin && (
+            <Link
+              to="/admin/clients"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <Shield size={15} strokeWidth={1.5} />
+              Administration
+            </Link>
+          )}
+          <div className="my-1 border-t border-[var(--color-border)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onSignOut()
+            }}
+            className={`w-full ${itemClass}`}
+          >
+            <LogOut size={15} strokeWidth={1.5} />
+            Se déconnecter
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Hub page
 // ---------------------------------------------------------------------------
 
@@ -445,32 +537,7 @@ function HubPage() {
             <KluiLogo height={22} showSuffix={false} />
           </Link>
 
-          <nav className="flex items-center gap-1">
-            {isAdmin && (
-              <Link
-                to="/admin/clients"
-                className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)]"
-              >
-                Admin
-              </Link>
-            )}
-            <Link
-              to="/account"
-              title="Mon compte"
-              aria-label="Mon compte"
-              className="ml-1 flex items-center rounded-full"
-            >
-              <Avatar userId={user.id} name={user.name} size={28} />
-            </Link>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              aria-label="Se déconnecter"
-              className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)]"
-            >
-              <LogOut size={15} strokeWidth={1.5} />
-            </button>
-          </nav>
+          <UserMenu user={user} isAdmin={isAdmin} onSignOut={handleSignOut} />
         </div>
       </header>
 
