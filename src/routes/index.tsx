@@ -19,12 +19,18 @@ import {
   Command,
   AlertCircle,
   Link2,
+  ChevronRight,
+  CalendarDays,
+  AlarmClock,
+  CircleCheck,
+  Layers,
 } from 'lucide-react'
 import { KluiLogo } from '~/components/KluiLogo'
 import { Avatar } from '~/components/Avatar'
 import { authClient } from '~/lib/auth-client'
 import { getMe, getHubApps, getHubWidgets } from '~/lib/api-client'
-import type { HubAppDTO, HubWidgetsDTO, HubWidgetDTO } from '~/types/auth'
+import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
+import type { HubAppDTO, HubWidgetDTO } from '~/types/auth'
 
 export const Route = createFileRoute('/')({
   component: HubPage,
@@ -46,6 +52,45 @@ function getAppIcon(icon: string): React.ComponentType<{ size?: number; strokeWi
 function AppIcon({ icon, size = 24 }: { icon: string; size?: number }) {
   const Icon = getAppIcon(icon)
   return <Icon size={size} strokeWidth={1.5} />
+}
+
+// ---------------------------------------------------------------------------
+// Widget data shapes (payloads served by each Klui app's /api/v1/widget)
+// ---------------------------------------------------------------------------
+
+interface TodoTask {
+  id: string
+  title: string
+  priority?: string
+  dueToday?: boolean
+  overdue?: boolean
+}
+
+interface TodoWidgetData {
+  tasks?: TodoTask[]
+  todayCount?: number
+  overdueCount?: number
+  completedTodayCount?: number
+}
+
+interface BoardSummary {
+  id: string
+  name: string
+  cardCount?: number
+}
+
+interface BoardCard {
+  id: string
+  title: string
+  boardName?: string
+  columnName?: string
+}
+
+interface BoardWidgetData {
+  boardCount?: number
+  activeCardCount?: number
+  boards?: BoardSummary[]
+  cards?: BoardCard[]
 }
 
 // ---------------------------------------------------------------------------
@@ -220,10 +265,128 @@ function CommandPalette({
 }
 
 // ---------------------------------------------------------------------------
-// Widget cards
+// App launcher cards
 // ---------------------------------------------------------------------------
 
-function WidgetShell({
+function TodoMeta({ data }: { data: unknown }) {
+  const d = data as TodoWidgetData | undefined
+  if (!d) return null
+  return (
+    <>
+      {d.todayCount !== undefined && (
+        <span className="flex items-center gap-1">
+          <CalendarDays size={12} strokeWidth={1.5} />
+          {d.todayCount} aujourd’hui
+        </span>
+      )}
+      {d.overdueCount !== undefined && d.overdueCount > 0 && (
+        <span className="flex items-center gap-1 text-[var(--color-fg-muted)]">
+          <AlarmClock size={12} strokeWidth={1.5} />
+          {d.overdueCount} en retard
+        </span>
+      )}
+      {d.completedTodayCount !== undefined && d.completedTodayCount > 0 && (
+        <span className="flex items-center gap-1">
+          <CircleCheck size={12} strokeWidth={1.5} />
+          {d.completedTodayCount} terminée{d.completedTodayCount > 1 ? 's' : ''}
+        </span>
+      )}
+    </>
+  )
+}
+
+function BoardMeta({ data }: { data: unknown }) {
+  const d = data as BoardWidgetData | undefined
+  if (!d) return null
+  return (
+    <>
+      {d.boardCount !== undefined && (
+        <span className="flex items-center gap-1">
+          <Kanban size={12} strokeWidth={1.5} />
+          {d.boardCount} tableau{d.boardCount > 1 ? 'x' : ''}
+        </span>
+      )}
+      {d.activeCardCount !== undefined && d.activeCardCount > 0 && (
+        <span className="flex items-center gap-1">
+          <Layers size={12} strokeWidth={1.5} />
+          {d.activeCardCount} carte{d.activeCardCount > 1 ? 's' : ''} active{d.activeCardCount > 1 ? 's' : ''}
+        </span>
+      )}
+    </>
+  )
+}
+
+function AppMeta({ app, widget, pending }: { app: HubAppDTO; widget: HubWidgetDTO | undefined; pending: boolean }) {
+  if (!widget) {
+    if (pending) {
+      return (
+        <span
+          className="h-3 w-28 animate-pulse rounded-full bg-[var(--color-surface-raised)]"
+          aria-hidden
+        />
+      )
+    }
+    return <span>Aperçu indisponible</span>
+  }
+  if (widget.status === 'unlinked') {
+    return (
+      <span className="flex items-center gap-1.5">
+        <Link2 size={12} strokeWidth={1.5} />
+        Connexion SSO requise
+      </span>
+    )
+  }
+  if (widget.status === 'error') {
+    return <span>Aperçu indisponible</span>
+  }
+  return app.id === 'todo' ? <TodoMeta data={widget.data} /> : <BoardMeta data={widget.data} />
+}
+
+function AppCard({
+  app,
+  widget,
+  widgetsPending,
+}: {
+  app: HubAppDTO
+  widget: HubWidgetDTO | undefined
+  widgetsPending: boolean
+}) {
+  return (
+    <a
+      href={app.url}
+      className="group flex flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 transition-colors hover:border-[var(--color-border-strong)]"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] text-[var(--color-fg-muted)]">
+            <AppIcon icon={app.icon} size={20} />
+          </div>
+          <span className="truncate text-base font-semibold text-[var(--color-fg)]">
+            {app.name}
+          </span>
+        </div>
+        <span className="shrink-0 rounded-lg border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-fg-muted)] transition-colors group-hover:bg-[var(--color-overlay)] group-hover:text-[var(--color-fg)]">
+          Ouvrir
+        </span>
+      </div>
+      <p className="mt-3 line-clamp-2 text-sm text-[var(--color-fg-muted)]">
+        {app.description}
+      </p>
+      <div className="mt-4 flex min-h-4 items-center gap-3 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-muted)]">
+        <AppMeta app={app} widget={widget} pending={widgetsPending} />
+      </div>
+    </a>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Live activity cards
+// ---------------------------------------------------------------------------
+
+const ROW_CLASS =
+  'flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-[var(--color-overlay)]'
+
+function ActivityCard({
   title,
   appUrl,
   children,
@@ -233,29 +396,37 @@ function WidgetShell({
   children: React.ReactNode
 }) {
   return (
-    <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-      <div className="mb-4 flex items-center justify-between">
+    <section className="flex flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+      <div className="flex items-center justify-between px-5 pb-2 pt-4">
         <h2 className="text-sm font-semibold text-[var(--color-fg)]">{title}</h2>
         <a
           href={appUrl}
-          className="flex items-center gap-1 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] transition-colors"
+          className="flex items-center gap-1 text-xs font-medium text-[var(--color-fg-muted)] transition-colors hover:text-[var(--color-fg)]"
         >
-          Ouvrir
+          Tout voir
           <ArrowRight size={12} strokeWidth={1.5} />
         </a>
       </div>
-      {children}
+      <div className="flex-1 space-y-0.5 px-3 pb-3">{children}</div>
     </section>
   )
 }
 
-function WidgetUnlinked({ appName, appUrl }: { appName: string; appUrl: string }) {
+function SkeletonRows() {
   return (
-    <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <Link2 size={20} strokeWidth={1.5} className="text-[var(--color-muted)]" />
-      <p className="text-sm text-[var(--color-fg-muted)]">
-        Connectez-vous une première fois à {appName} pour activer cet aperçu
-      </p>
+    <div className="space-y-2 px-3 py-2" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="h-9 animate-pulse rounded-lg bg-[var(--color-surface-raised)]" />
+      ))}
+    </div>
+  )
+}
+
+function ActivityUnlinked({ appName, appUrl }: { appName: string; appUrl: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-3 py-6 text-center">
+      <Link2 size={16} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+      <p className="text-xs text-[var(--color-fg-muted)]">Connexion SSO requise</p>
       <a
         href={appUrl}
         className="text-xs font-medium text-[var(--color-fg)] underline underline-offset-4 hover:opacity-80"
@@ -266,144 +437,140 @@ function WidgetUnlinked({ appName, appUrl }: { appName: string; appUrl: string }
   )
 }
 
-function WidgetError() {
+function ActivityError() {
   return (
-    <div className="flex flex-col items-center gap-2 py-6 text-center">
-      <AlertCircle size={20} strokeWidth={1.5} className="text-[var(--color-muted)]" />
-      <p className="text-sm text-[var(--color-muted)]">
-        Aperçu indisponible pour le moment
-      </p>
-    </div>
+    <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">
+      Aperçu indisponible pour le moment
+    </p>
   )
 }
 
-function TodoWidget({ widget }: { widget: HubWidgetDTO }) {
-  if (widget.status === 'unlinked') {
-    return <WidgetUnlinked appName="Klui Todo" appUrl={widget.url} />
-  }
-  if (widget.status === 'error') {
-    return <WidgetError />
-  }
-
-  const data = widget.data as {
-    tasks?: { id: string; title: string; priority?: string; dueToday?: boolean }[]
-    todayCount?: number
-    overdueCount?: number
-    completedTodayCount?: number
-  } | undefined
-
-  const tasks = data?.tasks?.slice(0, 5) ?? []
-
+function ActivityEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <div className="space-y-3">
-      {(data?.todayCount !== undefined ||
-        data?.overdueCount !== undefined ||
-        (data?.completedTodayCount !== undefined && data.completedTodayCount > 0)) && (
-        <div className="flex gap-4 text-xs text-[var(--color-fg-muted)]">
-          {data.todayCount !== undefined && (
-            <span>{data.todayCount} aujourd’hui</span>
-          )}
-          {data.overdueCount !== undefined && data.overdueCount > 0 && (
-            <span className="text-[var(--color-fg)]">{data.overdueCount} en retard</span>
-          )}
-          {data.completedTodayCount !== undefined && data.completedTodayCount > 0 && (
-            <span>{data.completedTodayCount} terminée{data.completedTodayCount > 1 ? 's' : ''}</span>
-          )}
-        </div>
-      )}
-      {tasks.length === 0 ? (
-        <p className="py-4 text-sm text-[var(--color-muted)]">Aucune tâche pour aujourd’hui</p>
+    <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">{children}</p>
+  )
+}
+
+function TaskBadge({ task }: { task: TodoTask }) {
+  if (task.overdue) {
+    return (
+      <span className="shrink-0 rounded-full border border-[var(--color-border-strong)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-fg)]">
+        En retard
+      </span>
+    )
+  }
+  if (task.dueToday) {
+    return (
+      <span className="shrink-0 rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[10px] text-[var(--color-fg-muted)]">
+        Aujourd’hui
+      </span>
+    )
+  }
+  if (task.priority) {
+    return (
+      <span className="shrink-0 rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[10px] text-[var(--color-muted)]">
+        {task.priority}
+      </span>
+    )
+  }
+  return null
+}
+
+interface ActivityProps {
+  app: HubAppDTO
+  widget: HubWidgetDTO | undefined
+  pending: boolean
+}
+
+function TodoActivity({ app, widget, pending }: ActivityProps) {
+  const state = widget ? widget.status : pending ? 'loading' : 'error'
+
+  let body: React.ReactNode
+  if (state === 'loading') {
+    body = <SkeletonRows />
+  } else if (state === 'unlinked') {
+    body = <ActivityUnlinked appName={app.name} appUrl={app.url} />
+  } else if (state === 'error') {
+    body = <ActivityError />
+  } else {
+    const data = widget?.data as TodoWidgetData | undefined
+    const tasks = data?.tasks?.slice(0, 5) ?? []
+    body =
+      tasks.length === 0 ? (
+        <ActivityEmpty>Aucune tâche en attente aujourd’hui.</ActivityEmpty>
       ) : (
-        <ul className="space-y-2">
-          {tasks.map((task) => (
-            <li
-              key={task.id}
-              className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2"
-            >
-              <CheckSquare size={14} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
-              <span className="flex-1 truncate text-sm text-[var(--color-fg)]">{task.title}</span>
-              {task.priority && (
-                <span className="rounded-full border border-[var(--color-border-strong)] px-2 py-0.5 text-[10px] text-[var(--color-fg-muted)]">
-                  {task.priority}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        tasks.map((task) => (
+          <a key={task.id} href={app.url} className={ROW_CLASS}>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm text-[var(--color-fg)]">{task.title}</span>
+              <TaskBadge task={task} />
+            </span>
+            <ChevronRight size={14} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
+          </a>
+        ))
+      )
+  }
+
+  return (
+    <ActivityCard title="Tâches du jour" appUrl={app.url}>
+      {body}
+    </ActivityCard>
   )
 }
 
-function BoardWidget({ widget }: { widget: HubWidgetDTO }) {
-  if (widget.status === 'unlinked') {
-    return <WidgetUnlinked appName="Klui Board" appUrl={widget.url} />
-  }
-  if (widget.status === 'error') {
-    return <WidgetError />
-  }
+function BoardActivity({ app, widget, pending }: ActivityProps) {
+  const state = widget ? widget.status : pending ? 'loading' : 'error'
 
-  const data = widget.data as {
-    boardCount?: number
-    activeCardCount?: number
-    boards?: { id: string; name: string; cardCount?: number }[]
-    cards?: { id: string; title: string; boardName?: string; columnName?: string }[]
-  } | undefined
-
-  const boards = data?.boards?.slice(0, 4) ?? []
-  const cards = data?.cards?.slice(0, 5) ?? []
-
-  return (
-    <div className="space-y-4">
-      {(data?.boardCount !== undefined || data?.activeCardCount !== undefined) && (
-        <div className="flex gap-4 text-xs text-[var(--color-fg-muted)]">
-          {data.boardCount !== undefined && (
-            <span>{data.boardCount} tableau{data.boardCount > 1 ? 'x' : ''}</span>
-          )}
-          {data.activeCardCount !== undefined && data.activeCardCount > 0 && (
-            <span>{data.activeCardCount} carte{data.activeCardCount > 1 ? 's' : ''} active{data.activeCardCount > 1 ? 's' : ''}</span>
-          )}
-        </div>
-      )}
-      {boards.length > 0 && (
-        <div>
-          <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">Tableaux récents</p>
-          <ul className="space-y-1.5">
-            {boards.map((board) => (
-              <li key={board.id} className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-3 py-2">
-                <span className="text-sm text-[var(--color-fg)]">{board.name}</span>
+  let body: React.ReactNode
+  if (state === 'loading') {
+    body = <SkeletonRows />
+  } else if (state === 'unlinked') {
+    body = <ActivityUnlinked appName={app.name} appUrl={app.url} />
+  } else if (state === 'error') {
+    body = <ActivityError />
+  } else {
+    const data = widget?.data as BoardWidgetData | undefined
+    const boards = data?.boards?.slice(0, 3) ?? []
+    const cards = data?.cards?.slice(0, 4) ?? []
+    body =
+      boards.length === 0 && cards.length === 0 ? (
+        <ActivityEmpty>Aucun tableau pour l’instant.</ActivityEmpty>
+      ) : (
+        <>
+          {boards.map((board) => (
+            <a key={board.id} href={`${app.url}/boards/${board.id}`} className={ROW_CLASS}>
+              <span className="truncate text-sm text-[var(--color-fg)]">{board.name}</span>
+              <span className="flex shrink-0 items-center gap-2">
                 {board.cardCount !== undefined && (
-                  <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                    {board.cardCount} cartes
+                  <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5 text-[10px] tabular-nums text-[var(--color-fg-muted)]">
+                    {board.cardCount} carte{board.cardCount > 1 ? 's' : ''}
                   </span>
                 )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {cards.length > 0 && (
-        <div>
-          <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">Cartes actives</p>
-          <ul className="space-y-1.5">
-            {cards.map((card) => (
-              <li key={card.id} className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2">
-                <Kanban size={14} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
-                <span className="flex-1 truncate text-sm text-[var(--color-fg)]">{card.title}</span>
+                <ChevronRight size={14} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+              </span>
+            </a>
+          ))}
+          {cards.map((card) => (
+            <a key={card.id} href={app.url} className={ROW_CLASS}>
+              <span className="min-w-0">
+                <span className="block truncate text-sm text-[var(--color-fg)]">{card.title}</span>
                 {(card.boardName || card.columnName) && (
-                  <span className="text-xs text-[var(--color-muted)]">
+                  <span className="block truncate text-xs text-[var(--color-muted)]">
                     {[card.boardName, card.columnName].filter(Boolean).join(' · ')}
                   </span>
                 )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {boards.length === 0 && cards.length === 0 && (
-        <p className="py-4 text-sm text-[var(--color-muted)]">Aucun tableau récent</p>
-      )}
-    </div>
+              </span>
+              <ChevronRight size={14} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
+            </a>
+          ))}
+        </>
+      )
+  }
+
+  return (
+    <ActivityCard title="Activité Board" appUrl={app.url}>
+      {body}
+    </ActivityCard>
   )
 }
 
@@ -414,6 +581,8 @@ function BoardWidget({ widget }: { widget: HubWidgetDTO }) {
 function HubPage() {
   const navigate = useNavigate()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // Picked once on mount so the greeting never flickers on re-renders.
+  const [greetingIdx] = useState(() => Math.floor(Math.random() * GREETING_COUNT))
 
   const { data: session, isPending: sessionPending } = authClient.useSession()
 
@@ -430,7 +599,7 @@ function HubPage() {
     staleTime: 30_000,
   })
 
-  const { data: widgets } = useQuery({
+  const { data: widgets, isPending: widgetsPending } = useQuery({
     queryKey: ['hub-widgets'],
     queryFn: getHubWidgets,
     enabled: !!session,
@@ -465,7 +634,7 @@ function HubPage() {
   if (sessionPending || !session) {
     return (
       <div className="min-h-screen bg-[var(--color-bg)]">
-        <main className="mx-auto max-w-5xl px-4 py-8">
+        <main className="mx-auto max-w-5xl px-6 py-8">
           <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
         </main>
       </div>
@@ -475,7 +644,7 @@ function HubPage() {
   if (meError || !me) {
     return (
       <div className="min-h-screen bg-[var(--color-bg)]">
-        <main className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-16 text-center">
+        <main className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-6 py-16 text-center">
           <AlertCircle size={24} strokeWidth={1.5} className="text-[var(--color-muted)]" />
           <p className="text-sm text-[var(--color-fg-muted)]">
             Impossible de charger votre profil
@@ -495,110 +664,112 @@ function HubPage() {
   const user = me.user
   const apps = appsData?.apps ?? []
   const isAdmin = user.role === 'admin'
-
-  const todoWidget = widgets?.todo
-  const boardWidget = widgets?.board
+  const todoApp = apps.find((a) => a.id === 'todo')
+  const boardApp = apps.find((a) => a.id === 'board')
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
-      {/* Header */}
+      {/* Top navigation */}
       <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg)]/80 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <Link to="/" className="flex items-center">
-            <KluiLogo height={24} showSuffix={false} />
+        <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-6">
+          <Link to="/" className="flex items-center" aria-label="Klui Hub">
+            <KluiLogo height={22} showSuffix={false} />
           </Link>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="flex h-9 items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 text-sm text-[var(--color-muted)] hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg-muted)] transition-colors"
+          <nav className="flex items-center gap-1">
+            <Link
+              to="/account"
+              className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)]"
             >
-              <Search size={14} strokeWidth={1.5} />
-              <span className="hidden sm:inline">Rechercher</span>
-              <kbd className="hidden rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] sm:inline">
-                ⌘K
-              </kbd>
-            </button>
-
+              Mon compte
+            </Link>
             {isAdmin && (
               <Link
                 to="/admin/clients"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--color-fg-muted)] hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)] transition-colors"
-                aria-label="Clients OIDC"
+                className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)]"
               >
-                <Shield size={16} strokeWidth={1.5} />
+                Admin
               </Link>
             )}
-
             <Link
               to="/account"
-              className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[var(--color-overlay)] transition-colors"
               aria-label="Mon compte"
+              className="ml-1 flex items-center rounded-full"
             >
               <Avatar userId={user.id} name={user.name} size={28} />
             </Link>
-
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--color-fg-muted)] hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)] transition-colors"
               aria-label="Se déconnecter"
+              className="ml-1 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-overlay)] hover:text-[var(--color-fg)]"
             >
-              <LogOut size={16} strokeWidth={1.5} />
+              <LogOut size={15} strokeWidth={1.5} />
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 space-y-10">
+      <main className="mx-auto max-w-5xl px-6 pb-16">
+        {/* Hero */}
+        <section className="flex flex-col gap-4 pb-8 pt-10 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
+              {getRandomGreeting(user.name, greetingIdx)}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--color-fg-muted)]">
+              Accédez à vos applications Klui et à votre activité en un coup d’œil.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex h-9 shrink-0 items-center gap-2 self-start rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] pl-3.5 pr-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg-muted)] sm:self-auto"
+          >
+            <Search size={14} strokeWidth={1.5} />
+            <span>Rechercher…</span>
+            <kbd className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-fg-muted)]">
+              ⌘ K
+            </kbd>
+          </button>
+        </section>
+
         {/* App launcher */}
         {apps.length > 0 && (
-          <section>
-            <h1 className="mb-4 text-lg font-semibold text-[var(--color-fg)]">
+          <section className="mb-8">
+            <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-[var(--color-muted)]">
               Applications
-            </h1>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            </h2>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {apps.map((app) => (
-                <a
+                <AppCard
                   key={app.id}
-                  href={app.url}
-                  className="group flex items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 hover:border-[var(--color-border-strong)] transition-colors"
-                >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-raised)] text-[var(--color-fg-muted)]">
-                    <AppIcon icon={app.icon} size={24} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[var(--color-fg)]">{app.name}</p>
-                    <p className="truncate text-xs text-[var(--color-muted)]">{app.description}</p>
-                  </div>
-                  <ArrowRight
-                    size={16}
-                    strokeWidth={1.5}
-                    className="shrink-0 text-[var(--color-muted)] opacity-0 transition-opacity group-hover:opacity-100"
-                  />
-                </a>
+                  app={app}
+                  widget={widgets?.[app.id]}
+                  widgetsPending={widgetsPending}
+                />
               ))}
             </div>
           </section>
         )}
 
-        {/* Widgets */}
-        {(todoWidget || boardWidget) && (
+        {/* Live activity */}
+        {(todoApp || boardApp) && (
           <section>
-            <h2 className="mb-4 text-lg font-semibold text-[var(--color-fg)]">
-              Aperçus
-            </h2>
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {todoWidget && (
-                <WidgetShell title="Klui Todo" appUrl={todoWidget.url}>
-                  <TodoWidget widget={todoWidget} />
-                </WidgetShell>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {todoApp && (
+                <TodoActivity
+                  app={todoApp}
+                  widget={widgets?.todo}
+                  pending={widgetsPending}
+                />
               )}
-              {boardWidget && (
-                <WidgetShell title="Klui Board" appUrl={boardWidget.url}>
-                  <BoardWidget widget={boardWidget} />
-                </WidgetShell>
+              {boardApp && (
+                <BoardActivity
+                  app={boardApp}
+                  widget={widgets?.board}
+                  pending={widgetsPending}
+                />
               )}
             </div>
           </section>
