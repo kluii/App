@@ -95,7 +95,9 @@ export const Route = createFileRoute('/api/avatar/$userId')({
         const winkfoldUrl = buildAvatarUrl(user.id, style)
 
         try {
-          const upstream = await fetch(winkfoldUrl)
+          const upstream = await fetch(winkfoldUrl, {
+            signal: AbortSignal.timeout(5000),
+          })
           if (!upstream.ok) {
             return new Response('Avatar upstream error', {
               status: 502,
