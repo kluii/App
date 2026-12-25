@@ -40,19 +40,21 @@ const APP_DEFS: Record<
 }
 
 /**
- * Normalize a raw URL string: trim, strip trailing slashes, validate scheme.
- * Returns null when the value is empty or not a valid http/https URL.
+ * Normalize a raw URL string: trim, strip trailing slashes, validate scheme,
+ * reject embedded credentials, strip query/hash.
+ * Returns null when the value is empty, invalid, or has credentials.
  */
 export function normalizeAppUrl(raw: string | undefined | null): string | null {
   if (!raw) return null
   const trimmed = raw.trim()
   if (!trimmed) return null
-  const stripped = trimmed.replace(/\/+$/, '')
-  if (!stripped) return null
   try {
-    const url = new URL(stripped)
+    const url = new URL(trimmed)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-    return stripped
+    if (url.username || url.password) return null
+    // Normalize to origin + clean pathname (no query, no hash, no trailing slash)
+    const pathname = url.pathname.replace(/\/+$/, '')
+    return url.origin + pathname
   } catch {
     return null
   }
