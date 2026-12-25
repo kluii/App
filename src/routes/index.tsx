@@ -218,7 +218,7 @@ function CommandPalette({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4">
+        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 transition-colors focus-within:border-[var(--color-border-strong)]">
           <Search size={16} strokeWidth={1.5} className="text-[var(--color-muted)]" />
           <input
             ref={inputRef}
@@ -226,7 +226,7 @@ function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher…"
-            className="h-12 flex-1 bg-transparent text-sm text-[var(--color-fg)] placeholder:text-[var(--color-muted)] outline-none"
+            className="cmd-palette-input h-12 flex-1 border-0 bg-transparent text-sm text-[var(--color-fg)] shadow-none ring-0 outline-none placeholder:text-[var(--color-muted)] focus:outline-none focus-visible:outline-none"
           />
           <kbd className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] text-[var(--color-muted)]">
             esc
