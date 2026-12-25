@@ -67,14 +67,17 @@ async function main() {
       .map((s) => s.trim())
       .filter((s) => s.length > 0)
 
-    for (const stmt of statements) {
-      await sql.unsafe(stmt)
-    }
-
-    await sql`
-      INSERT INTO __drizzle_migrations (hash, created_at)
-      VALUES (${hash}, ${Date.now()})
-    `
+    // Wrap all statements + the tracking insert in a single transaction
+    // so a mid-file failure leaves no partial DDL behind.
+    await sql.begin(async (tx) => {
+      for (const stmt of statements) {
+        await tx.unsafe(stmt)
+      }
+      await tx`
+        INSERT INTO __drizzle_migrations (hash, created_at)
+        VALUES (${hash}, ${Date.now()})
+      `
+    })
     console.log(`[migrate] Applied ${file}`)
   }
 
