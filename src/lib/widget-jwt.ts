@@ -14,7 +14,7 @@
 
 import { auth, BETTER_AUTH_URL } from '~/lib/auth'
 import { signJWT } from 'better-auth/plugins/jwt'
-import { SignJWT, importJWK, exportJWK, generateKeyPair } from 'jose'
+import { SignJWT } from 'jose'
 
 /** Widget token lifetime in seconds. */
 export const WIDGET_TOKEN_TTL_SECONDS = 30
