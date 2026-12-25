@@ -2,24 +2,26 @@ import { describe, it, expect } from 'vitest'
 import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
 
 const WITH_NAME = [
-  'Hello Wyliam, ready to work?',
-  'Something in mind, Wyliam?',
-  'Hi Wyliam, how can we help?',
-  'Welcome back, Wyliam.',
-  'What’s next today, Wyliam?',
+  'Salut Wyliam, prêt à attaquer ?',
+  'Quoi de neuf, Wyliam ?',
+  'Bonjour Wyliam, on avance sur quoi aujourd’hui ?',
+  'Content de te revoir, Wyliam.',
+  'Une idée en tête, Wyliam ?',
+  'À toi de jouer, Wyliam.',
 ]
 
 const WITHOUT_NAME = [
-  'Hello, ready to work?',
-  'Something in mind?',
-  'Hi, how can we help?',
-  'Welcome back.',
-  'What’s next today?',
+  'Salut, prêt à attaquer ?',
+  'Quoi de neuf ?',
+  'Bonjour, on avance sur quoi aujourd’hui ?',
+  'Content de te revoir.',
+  'Une idée en tête ?',
+  'À toi de jouer.',
 ]
 
 describe('getRandomGreeting', () => {
   it('exposes one template per curated greeting', () => {
-    expect(GREETING_COUNT).toBe(5)
+    expect(GREETING_COUNT).toBe(6)
   })
 
   it('renders every template with the display name', () => {
@@ -45,7 +47,7 @@ describe('getRandomGreeting', () => {
   })
 
   it('trims surrounding whitespace from the name', () => {
-    expect(getRandomGreeting('  Wyliam  ', 0)).toBe('Hello Wyliam, ready to work?')
+    expect(getRandomGreeting('  Wyliam  ', 0)).toBe('Salut Wyliam, prêt à attaquer ?')
   })
 
   it('picks a valid greeting when no index is given', () => {

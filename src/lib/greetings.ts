@@ -13,24 +13,28 @@ interface GreetingTemplate {
 
 const TEMPLATES: GreetingTemplate[] = [
   {
-    withName: (name) => `Hello ${name}, ready to work?`,
-    withoutName: 'Hello, ready to work?',
+    withName: (name) => `Salut ${name}, prêt à attaquer ?`,
+    withoutName: 'Salut, prêt à attaquer ?',
   },
   {
-    withName: (name) => `Something in mind, ${name}?`,
-    withoutName: 'Something in mind?',
+    withName: (name) => `Quoi de neuf, ${name} ?`,
+    withoutName: 'Quoi de neuf ?',
   },
   {
-    withName: (name) => `Hi ${name}, how can we help?`,
-    withoutName: 'Hi, how can we help?',
+    withName: (name) => `Bonjour ${name}, on avance sur quoi aujourd’hui ?`,
+    withoutName: 'Bonjour, on avance sur quoi aujourd’hui ?',
   },
   {
-    withName: (name) => `Welcome back, ${name}.`,
-    withoutName: 'Welcome back.',
+    withName: (name) => `Content de te revoir, ${name}.`,
+    withoutName: 'Content de te revoir.',
   },
   {
-    withName: (name) => `What’s next today, ${name}?`,
-    withoutName: 'What’s next today?',
+    withName: (name) => `Une idée en tête, ${name} ?`,
+    withoutName: 'Une idée en tête ?',
+  },
+  {
+    withName: (name) => `À toi de jouer, ${name}.`,
+    withoutName: 'À toi de jouer.',
   },
 ]
 
