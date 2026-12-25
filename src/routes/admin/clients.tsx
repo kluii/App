@@ -74,29 +74,6 @@ function AdminClientsPage() {
 
   const isAdmin = me?.user.role === 'admin'
 
-  // Redirect non-admins — inside useEffect, not render body.
-  useEffect(() => {
-    if (sessionPending) return
-    if (!session) {
-      navigate({ to: '/login' })
-      return
-    }
-    if (me && !isAdmin) {
-      navigate({ to: '/' })
-    }
-  }, [sessionPending, session, me, isAdmin, navigate])
-
-  if (sessionPending || !session || !me || !isAdmin) {
-    return (
-      <div className="min-h-screen bg-[var(--color-bg)]">
-        <Navbar user={null} />
-        <main className="mx-auto max-w-5xl px-4 py-8">
-          <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
-        </main>
-      </div>
-    )
-  }
-
   const createMutation = useMutation({
     mutationFn: createClient,
     onSuccess: (data) => {
@@ -157,6 +134,29 @@ function AdminClientsPage() {
       toast(err instanceof Error ? err.message : 'Erreur', 'error')
     },
   })
+
+  // Redirect non-admins — inside useEffect, not render body.
+  useEffect(() => {
+    if (sessionPending) return
+    if (!session) {
+      navigate({ to: '/login' })
+      return
+    }
+    if (me && !isAdmin) {
+      navigate({ to: '/' })
+    }
+  }, [sessionPending, session, me, isAdmin, navigate])
+
+  if (sessionPending || !session || !me || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-[var(--color-bg)]">
+        <Navbar user={null} />
+        <main className="mx-auto max-w-5xl px-4 py-8">
+          <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
+        </main>
+      </div>
+    )
+  }
 
   const openCreate = () => {
     setEditingClient(null)
