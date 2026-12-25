@@ -3,9 +3,15 @@
  *
  * Affiche le nom de l’application, les scopes demandés en français,
  * et les boutons Approuver / Refuser reliés à `@better-auth/oauth-provider`.
+ *
+ * Contract with the plugin:
+ * - POST `/api/auth/oauth2/consent` with `{ accept, oauth_query }`
+ * - Response `{ redirect: true, url }` — redirect to `url`
+ * - `GET /api/auth/oauth2/public-client?client_id=...` returns snake_case
+ *   fields (`client_id`, `client_name`, ...)
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
@@ -28,10 +34,12 @@ export const Route = createFileRoute('/oauth/consent')({
   }),
 })
 
-interface ClientInfo {
-  clientId: string
-  name: string | null
-  skipConsent: boolean
+interface PublicClientInfo {
+  client_id: string
+  client_name?: string
+  client_uri?: string
+  logo_uri?: string
+  skip_consent?: boolean
 }
 
 function ConsentPage() {
@@ -43,35 +51,45 @@ function ConsentPage() {
   const { data: session, isPending: sessionPending } =
     authClient.useSession()
 
-  // Fetch client info from the public client endpoint.
+  // Fetch client info from the public client endpoint (snake_case response).
   const { data: clientInfo } = useQuery({
     queryKey: ['oauth-client', search.client_id],
-    queryFn: async (): Promise<ClientInfo | null> => {
+    queryFn: async (): Promise<PublicClientInfo | null> => {
       if (!search.client_id) return null
       const res = await fetch(
         `/api/auth/oauth2/public-client?client_id=${encodeURIComponent(search.client_id)}`,
         { credentials: 'same-origin' },
       )
       if (!res.ok) return null
-      return res.json() as Promise<ClientInfo>
+      return res.json() as Promise<PublicClientInfo>
     },
     enabled: !!search.client_id,
     retry: false,
   })
 
   const scopes = parseScopes(search.scope)
-  const clientName = clientInfo?.name ?? search.client_id ?? 'Application'
+  const clientName =
+    clientInfo?.client_name ?? search.client_id ?? 'Application'
 
-  // Redirect to login when unauthenticated.
-  if (!sessionPending && !session) {
+  // Redirect to login when unauthenticated — inside useEffect, not render.
+  useEffect(() => {
+    if (sessionPending || session) return
     const params = new URLSearchParams()
     if (search.client_id) params.set('client_id', search.client_id)
     if (search.scope) params.set('scope', search.scope)
     if (search.code) params.set('code', search.code)
     if (search.oauth_query) params.set('oauth_query', search.oauth_query)
-    params.set('redirect', `/oauth/consent?${params.toString()}`)
+    const consentPath = `/oauth/consent?${params.toString()}`
+    params.set('redirect', consentPath)
     navigate({ to: `/login?${params.toString()}` })
-    return null
+  }, [sessionPending, session, navigate, search])
+
+  if (sessionPending || !session) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--color-bg)] px-4">
+        <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
+      </main>
+    )
   }
 
   const handleConsent = async (accept: boolean) => {
@@ -83,24 +101,30 @@ function ConsentPage() {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({
-          code: search.code,
           accept,
+          oauth_query: window.location.search.slice(1),
         }),
       })
 
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
           error?: string
+          error_description?: string
           message?: string
         }
-        setError(body.error ?? body.message ?? 'Erreur de consentement')
+        setError(
+          body.error_description ??
+            body.error ??
+            body.message ??
+            'Erreur de consentement',
+        )
         setLoading(null)
         return
       }
 
-      const body = (await res.json()) as { redirect_uri?: string }
-      if (body.redirect_uri) {
-        window.location.href = body.redirect_uri
+      const body = (await res.json()) as { redirect?: boolean; url?: string }
+      if (body.url) {
+        window.location.href = body.url
       } else {
         navigate({ to: '/' })
       }
@@ -128,7 +152,7 @@ function ConsentPage() {
         </div>
 
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 space-y-4">
-          {session?.user && (
+          {session.user && (
             <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3">
               <Avatar
                 userId={session.user.id}

@@ -4,7 +4,7 @@
  * les sessions actives, et se déconnecter.
  */
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload, Camera, Shield, Link2 } from 'lucide-react'
@@ -147,13 +147,14 @@ function ProfilePage() {
     },
   })
 
-  // Redirect to login when unauthenticated.
-  if (!sessionPending && !session) {
-    navigate({ to: '/login' })
-    return null
-  }
+  // Redirect to login when unauthenticated — inside useEffect, not render.
+  useEffect(() => {
+    if (!sessionPending && !session) {
+      navigate({ to: '/login' })
+    }
+  }, [sessionPending, session, navigate])
 
-  if (sessionPending || !me) {
+  if (sessionPending || !session || !me) {
     return (
       <div className="min-h-screen bg-[var(--color-bg)]">
         <Navbar user={null} />

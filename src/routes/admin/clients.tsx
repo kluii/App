@@ -5,7 +5,7 @@
  * d’activation, suppression, et bannière de secret copiable à usage unique.
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, Copy, Check, X, Power } from 'lucide-react'
@@ -74,14 +74,27 @@ function AdminClientsPage() {
 
   const isAdmin = me?.user.role === 'admin'
 
-  // Redirect non-admins.
-  if (!sessionPending && !session) {
-    navigate({ to: '/login' })
-    return null
-  }
-  if (!sessionPending && session && me && !isAdmin) {
-    navigate({ to: '/' })
-    return null
+  // Redirect non-admins — inside useEffect, not render body.
+  useEffect(() => {
+    if (sessionPending) return
+    if (!session) {
+      navigate({ to: '/login' })
+      return
+    }
+    if (me && !isAdmin) {
+      navigate({ to: '/' })
+    }
+  }, [sessionPending, session, me, isAdmin, navigate])
+
+  if (sessionPending || !session || !me || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-[var(--color-bg)]">
+        <Navbar user={null} />
+        <main className="mx-auto max-w-5xl px-4 py-8">
+          <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
+        </main>
+      </div>
+    )
   }
 
   const createMutation = useMutation({
@@ -204,17 +217,6 @@ function AdminClientsPage() {
 
   const inputClass =
     'w-full rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm text-[var(--color-fg)] placeholder:text-[var(--color-muted)] outline-none focus:border-[var(--color-fg-muted)] transition-colors'
-
-  if (sessionPending || !me) {
-    return (
-      <div className="min-h-screen bg-[var(--color-bg)]">
-        <Navbar user={null} />
-        <main className="mx-auto max-w-5xl px-4 py-8">
-          <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
-        </main>
-      </div>
-    )
-  }
 
   const clients = clientsData?.clients ?? []
 
