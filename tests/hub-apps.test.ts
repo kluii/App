@@ -33,6 +33,23 @@ describe('normalizeAppUrl', () => {
     expect(normalizeAppUrl('not-a-url')).toBeNull()
     expect(normalizeAppUrl('://missing-protocol')).toBeNull()
   })
+
+  it('rejects URLs with embedded credentials', () => {
+    expect(normalizeAppUrl('https://user:pass@todo.klui.fr')).toBeNull()
+    expect(normalizeAppUrl('https://user@todo.klui.fr')).toBeNull()
+    expect(normalizeAppUrl('https://:pass@todo.klui.fr')).toBeNull()
+  })
+
+  it('strips query string and hash', () => {
+    expect(normalizeAppUrl('https://todo.klui.fr?foo=bar')).toBe('https://todo.klui.fr')
+    expect(normalizeAppUrl('https://todo.klui.fr#section')).toBe('https://todo.klui.fr')
+    expect(normalizeAppUrl('https://todo.klui.fr/path?foo=bar#hash')).toBe('https://todo.klui.fr/path')
+  })
+
+  it('preserves pathname while stripping query/hash', () => {
+    expect(normalizeAppUrl('https://todo.klui.fr/app/')).toBe('https://todo.klui.fr/app')
+    expect(normalizeAppUrl('https://todo.klui.fr/app/?x=1#y')).toBe('https://todo.klui.fr/app')
+  })
 })
 
 describe('getHubApps', () => {

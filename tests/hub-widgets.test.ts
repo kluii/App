@@ -134,6 +134,65 @@ describe('fetchAppWidget', () => {
     })
     expect(result.status).toBe('error')
   })
+
+  it('returns unlinked when HTTP 200 body has linked: false', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ linked: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const result = await fetchAppWidget(TODO_APP, USER, {
+      signToken: mockSignToken(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+    })
+    expect(result.status).toBe('unlinked')
+    expect(result.data).toBeUndefined()
+  })
+
+  it('returns ok when HTTP 200 body has linked: true', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ linked: true, tasks: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const result = await fetchAppWidget(TODO_APP, USER, {
+      signToken: mockSignToken(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+    })
+    expect(result.status).toBe('ok')
+    expect(result.data).toEqual({ linked: true, tasks: [] })
+  })
+
+  it('returns ok when HTTP 200 body has no linked field', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ tasks: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const result = await fetchAppWidget(TODO_APP, USER, {
+      signToken: mockSignToken(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+    })
+    expect(result.status).toBe('ok')
+  })
+
+  it('passes redirect: "error" to fetch', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response('{}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    await fetchAppWidget(TODO_APP, USER, {
+      signToken: mockSignToken(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+    })
+    const call = fetchFn.mock.calls[0]
+    expect(call[1].redirect).toBe('error')
+  })
 })
 
 describe('fetchAllWidgets', () => {
