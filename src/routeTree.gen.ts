@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AdminClientsRouteImport } from './routes/admin/clients'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
@@ -20,6 +22,8 @@ import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as ApiAdminClientsRouteImport } from './routes/api/admin/clients'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiAvatarUserIdRouteImport } from './routes/api/avatar.$userId'
+import { Route as ApiHubAppsRouteImport } from './routes/api/hub/apps'
+import { Route as ApiHubWidgetsRouteImport } from './routes/api/hub/widgets'
 import { Route as ApiMeAvatarRouteImport } from './routes/api/me.avatar'
 import { Route as ApiAdminClientsClientIdRouteImport } from './routes/api/admin/clients.$clientId'
 
@@ -28,9 +32,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -78,6 +92,16 @@ const ApiAvatarUserIdRoute = ApiAvatarUserIdRouteImport.update({
   path: '/api/avatar/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHubAppsRoute = ApiHubAppsRouteImport.update({
+  id: '/api/hub/apps',
+  path: '/api/hub/apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHubWidgetsRoute = ApiHubWidgetsRouteImport.update({
+  id: '/api/hub/widgets',
+  path: '/api/hub/widgets',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMeAvatarRoute = ApiMeAvatarRouteImport.update({
   id: '/avatar',
   path: '/avatar',
@@ -91,7 +115,9 @@ const ApiAdminClientsClientIdRoute = ApiAdminClientsClientIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRoute
   '/api/config': typeof ApiConfigRoute
@@ -101,12 +127,16 @@ export interface FileRoutesByFullPath {
   '/api/admin/clients': typeof ApiAdminClientsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
+  '/api/hub/apps': typeof ApiHubAppsRoute
+  '/api/hub/widgets': typeof ApiHubWidgetsRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/admin/clients/$clientId': typeof ApiAdminClientsClientIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRoute
   '/api/config': typeof ApiConfigRoute
@@ -116,13 +146,17 @@ export interface FileRoutesByTo {
   '/api/admin/clients': typeof ApiAdminClientsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
+  '/api/hub/apps': typeof ApiHubAppsRoute
+  '/api/hub/widgets': typeof ApiHubWidgetsRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/admin/clients/$clientId': typeof ApiAdminClientsClientIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/login': typeof LoginRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
   '/admin/clients': typeof AdminClientsRoute
   '/api/config': typeof ApiConfigRoute
@@ -132,6 +166,8 @@ export interface FileRoutesById {
   '/api/admin/clients': typeof ApiAdminClientsRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/avatar/$userId': typeof ApiAvatarUserIdRoute
+  '/api/hub/apps': typeof ApiHubAppsRoute
+  '/api/hub/widgets': typeof ApiHubWidgetsRoute
   '/api/me/avatar': typeof ApiMeAvatarRoute
   '/api/admin/clients/$clientId': typeof ApiAdminClientsClientIdRoute
 }
@@ -139,7 +175,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/login'
+    | '/settings'
     | '/signup'
     | '/admin/clients'
     | '/api/config'
@@ -149,12 +187,16 @@ export interface FileRouteTypes {
     | '/api/admin/clients'
     | '/api/auth/$'
     | '/api/avatar/$userId'
+    | '/api/hub/apps'
+    | '/api/hub/widgets'
     | '/api/me/avatar'
     | '/api/admin/clients/$clientId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/login'
+    | '/settings'
     | '/signup'
     | '/admin/clients'
     | '/api/config'
@@ -164,12 +206,16 @@ export interface FileRouteTypes {
     | '/api/admin/clients'
     | '/api/auth/$'
     | '/api/avatar/$userId'
+    | '/api/hub/apps'
+    | '/api/hub/widgets'
     | '/api/me/avatar'
     | '/api/admin/clients/$clientId'
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/login'
+    | '/settings'
     | '/signup'
     | '/admin/clients'
     | '/api/config'
@@ -179,13 +225,17 @@ export interface FileRouteTypes {
     | '/api/admin/clients'
     | '/api/auth/$'
     | '/api/avatar/$userId'
+    | '/api/hub/apps'
+    | '/api/hub/widgets'
     | '/api/me/avatar'
     | '/api/admin/clients/$clientId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   LoginRoute: typeof LoginRoute
+  SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
   AdminClientsRoute: typeof AdminClientsRoute
   ApiConfigRoute: typeof ApiConfigRoute
@@ -195,6 +245,8 @@ export interface RootRouteChildren {
   ApiAdminClientsRoute: typeof ApiAdminClientsRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiAvatarUserIdRoute: typeof ApiAvatarUserIdRoute
+  ApiHubAppsRoute: typeof ApiHubAppsRoute
+  ApiHubWidgetsRoute: typeof ApiHubWidgetsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -206,11 +258,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -276,6 +342,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAvatarUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hub/apps': {
+      id: '/api/hub/apps'
+      path: '/api/hub/apps'
+      fullPath: '/api/hub/apps'
+      preLoaderRoute: typeof ApiHubAppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/hub/widgets': {
+      id: '/api/hub/widgets'
+      path: '/api/hub/widgets'
+      fullPath: '/api/hub/widgets'
+      preLoaderRoute: typeof ApiHubWidgetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/me/avatar': {
       id: '/api/me/avatar'
       path: '/avatar'
@@ -317,7 +397,9 @@ const ApiAdminClientsRouteWithChildren = ApiAdminClientsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   LoginRoute: LoginRoute,
+  SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
   AdminClientsRoute: AdminClientsRoute,
   ApiConfigRoute: ApiConfigRoute,
@@ -327,6 +409,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminClientsRoute: ApiAdminClientsRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiAvatarUserIdRoute: ApiAvatarUserIdRoute,
+  ApiHubAppsRoute: ApiHubAppsRoute,
+  ApiHubWidgetsRoute: ApiHubWidgetsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

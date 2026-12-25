@@ -26,7 +26,7 @@ export function Navbar({ user }: NavbarProps) {
     <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg)]/80 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
         <Link to="/" className="flex items-center">
-          <KluiLogo height={24} showSuffix={true} suffix="Auth" />
+          <KluiLogo height={24} showSuffix={false} />
         </Link>
 
         <div className="flex items-center gap-1">
