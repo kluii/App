@@ -5,29 +5,33 @@ import {
   getIssuer,
   describeScopeFr,
   parseScopes,
+  safeRedirectPath,
   SCOPE_DESCRIPTIONS_FR,
 } from '~/lib/oidc'
 
 const BASE = 'https://auth.klui.fr'
+const ISSUER = 'https://auth.klui.fr/api/auth'
 
 describe('OIDC discovery', () => {
-  it('strips trailing slashes from issuer', () => {
-    expect(getIssuer('https://auth.klui.fr/')).toBe('https://auth.klui.fr')
-    expect(getIssuer('https://auth.klui.fr///')).toBe('https://auth.klui.fr')
+  it('appends /api/auth to issuer', () => {
+    expect(getIssuer('https://auth.klui.fr')).toBe(ISSUER)
+    expect(getIssuer('https://auth.klui.fr/')).toBe(ISSUER)
+    expect(getIssuer('https://auth.klui.fr///')).toBe(ISSUER)
   })
 
   it('builds valid OIDC discovery document', () => {
     const doc = buildOidcDiscovery(BASE)
-    expect(doc.issuer).toBe(BASE)
-    expect(doc.authorization_endpoint).toBe(
-      `${BASE}/api/auth/oauth2/authorize`,
-    )
-    expect(doc.token_endpoint).toBe(`${BASE}/api/auth/oauth2/token`)
-    expect(doc.userinfo_endpoint).toBe(`${BASE}/api/auth/oauth2/userinfo`)
-    expect(doc.jwks_uri).toBe(`${BASE}/api/auth/jwks`)
-    expect(doc.end_session_endpoint).toBe(
-      `${BASE}/api/auth/oauth2/end-session`,
-    )
+    expect(doc.issuer).toBe(ISSUER)
+    expect(doc.authorization_endpoint).toBe(`${ISSUER}/oauth2/authorize`)
+    expect(doc.token_endpoint).toBe(`${ISSUER}/oauth2/token`)
+    expect(doc.userinfo_endpoint).toBe(`${ISSUER}/oauth2/userinfo`)
+    expect(doc.jwks_uri).toBe(`${ISSUER}/jwks`)
+    expect(doc.end_session_endpoint).toBe(`${ISSUER}/oauth2/end-session`)
+  })
+
+  it('uses EdDSA as id_token signing alg (matches runtime)', () => {
+    const doc = buildOidcDiscovery(BASE)
+    expect(doc.id_token_signing_alg_values_supported).toEqual(['EdDSA'])
   })
 
   it('includes required OIDC scopes', () => {
@@ -49,12 +53,10 @@ describe('OIDC discovery', () => {
 
   it('builds valid OAuth server metadata', () => {
     const doc = buildOAuthServerMetadata(BASE)
-    expect(doc.issuer).toBe(BASE)
-    expect(doc.authorization_endpoint).toBe(
-      `${BASE}/api/auth/oauth2/authorize`,
-    )
-    expect(doc.token_endpoint).toBe(`${BASE}/api/auth/oauth2/token`)
-    expect(doc.jwks_uri).toBe(`${BASE}/api/auth/jwks`)
+    expect(doc.issuer).toBe(ISSUER)
+    expect(doc.authorization_endpoint).toBe(`${ISSUER}/oauth2/authorize`)
+    expect(doc.token_endpoint).toBe(`${ISSUER}/oauth2/token`)
+    expect(doc.jwks_uri).toBe(`${ISSUER}/jwks`)
   })
 })
 
@@ -90,5 +92,36 @@ describe('scope helpers', () => {
       expect(SCOPE_DESCRIPTIONS_FR[scope]).toBeDefined()
       expect(SCOPE_DESCRIPTIONS_FR[scope].length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('safeRedirectPath', () => {
+  it('allows safe relative paths', () => {
+    expect(safeRedirectPath('/')).toBe('/')
+    expect(safeRedirectPath('/dashboard')).toBe('/dashboard')
+    expect(safeRedirectPath('/oauth/consent?client_id=abc')).toBe(
+      '/oauth/consent?client_id=abc',
+    )
+  })
+
+  it('rejects protocol-relative URLs', () => {
+    expect(safeRedirectPath('//evil.com')).toBe('/')
+    expect(safeRedirectPath('//evil.com/path')).toBe('/')
+  })
+
+  it('rejects absolute URLs', () => {
+    expect(safeRedirectPath('https://evil.com')).toBe('/')
+    expect(safeRedirectPath('http://evil.com')).toBe('/')
+  })
+
+  it('rejects non-path strings', () => {
+    expect(safeRedirectPath('javascript:alert(1)')).toBe('/')
+    expect(safeRedirectPath('data:text/html,<script>')).toBe('/')
+  })
+
+  it('falls back to / for null/undefined/empty', () => {
+    expect(safeRedirectPath(null)).toBe('/')
+    expect(safeRedirectPath(undefined)).toBe('/')
+    expect(safeRedirectPath('')).toBe('/')
   })
 })

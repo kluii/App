@@ -17,6 +17,7 @@ function wellKnownRewrite(): Plugin {
       '/api/auth/.well-known/openid-configuration',
     '/.well-known/oauth-authorization-server':
       '/api/auth/.well-known/oauth-authorization-server',
+    '/oauth2/end-session': '/api/auth/oauth2/end-session',
   }
   return {
     name: 'klui-well-known-rewrite',

@@ -141,6 +141,7 @@ const server = createServer(async (req, res) => {
         '/api/auth/.well-known/openid-configuration',
       '/.well-known/oauth-authorization-server':
         '/api/auth/.well-known/oauth-authorization-server',
+      '/oauth2/end-session': '/api/auth/oauth2/end-session',
     }
     if (WELL_KNOWN_REWRITES[pathname]) {
       const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
