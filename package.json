@@ -1,5 +1,5 @@
 {
-  "name": "klui-auth",
+  "name": "klui-app",
   "private": true,
   "sideEffects": false,
   "type": "module",
