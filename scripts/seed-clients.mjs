@@ -27,16 +27,22 @@ const KLUI_TODO_URL = process.env.KLUI_TODO_URL ?? 'http://localhost:3003'
 const CLIENTS = [
   {
     name: 'Klui Board',
-    redirectUris: [`${KLUI_BOARD_URL}/api/auth/callback`],
-    postLogoutRedirectUris: [`${KLUI_BOARD_URL}/`],
-    skipConsent: false,
+    redirectUris: [
+      `${KLUI_BOARD_URL}/api/auth/callback/klui`,
+      `${KLUI_BOARD_URL}/api/auth/oauth2/callback/klui`,
+    ],
+    postLogoutRedirectUris: [`${KLUI_BOARD_URL}/login`],
+    skipConsent: true,
     enableEndSession: true,
   },
   {
     name: 'Klui Todo',
-    redirectUris: [`${KLUI_TODO_URL}/api/auth/callback`],
-    postLogoutRedirectUris: [`${KLUI_TODO_URL}/`],
-    skipConsent: false,
+    redirectUris: [
+      `${KLUI_TODO_URL}/api/auth/callback/klui`,
+      `${KLUI_TODO_URL}/api/auth/oauth2/callback/klui`,
+    ],
+    postLogoutRedirectUris: [`${KLUI_TODO_URL}/login`],
+    skipConsent: true,
     enableEndSession: true,
   },
 ]
