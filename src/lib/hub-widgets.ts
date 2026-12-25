@@ -47,6 +47,7 @@ export async function fetchAppWidget(
     const res = await fetchFn(`${app.url}/api/v1/widget`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(timeoutMs),
+      redirect: 'error',
     })
 
     if (res.status === 401 || res.status === 403) {
@@ -57,6 +58,18 @@ export async function fetchAppWidget(
     }
 
     const data = await res.json()
+
+    // Upstream returns HTTP 200 with { linked: false } when the user
+    // has not yet authenticated to that app via SSO.
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      'linked' in data &&
+      (data as { linked: unknown }).linked === false
+    ) {
+      return { status: 'unlinked', url: app.url }
+    }
+
     return { status: 'ok', url: app.url, data }
   } catch {
     return { status: 'error', url: app.url }
