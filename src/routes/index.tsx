@@ -24,7 +24,7 @@ import { Avatar } from '~/components/Avatar'
 import { authClient } from '~/lib/auth-client'
 import { getMe, getHubApps } from '~/lib/api-client'
 import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
-import { generateAuroraAscii } from '~/lib/ascii-art'
+import { ASCII_PRESETS, generateAsciiArt, type AsciiPresetId } from '~/lib/ascii-art'
 import type { HubAppDTO, UserDTO } from '~/types/auth'
 
 export const Route = createFileRoute('/')({
@@ -229,21 +229,18 @@ const BANNER_SEEDS: Record<string, number> = { todo: 11, board: 29 }
 
 function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
   const [index, setIndex] = useState(0)
+  const [preset, setPreset] = useState<AsciiPresetId>('aurora')
   const app = apps[Math.min(index, apps.length - 1)]
+  const presetMeta = ASCII_PRESETS.find((p) => p.id === preset) ?? ASCII_PRESETS[0]
   const art = useMemo(
-    () => generateAuroraAscii(220, 20, BANNER_SEEDS[app.id] ?? 7),
-    [app.id],
+    () => generateAsciiArt(preset, 220, 24, BANNER_SEEDS[app.id] ?? 7),
+    [preset, app.id],
   )
 
   return (
-    <div className="relative h-[196px] overflow-hidden rounded-2xl">
-      {/* Sky: deep indigo → royal blue → deep emerald. */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: 'linear-gradient(180deg, #14122e 0%, #1b2a6b 48%, #0f3d2e 100%)',
-        }}
-      />
+    <div className="relative h-[240px] overflow-hidden rounded-2xl">
+      {/* Sky gradient for the active preset. */}
+      <div className="absolute inset-0" style={{ background: presetMeta.sky }} />
       {/* Colored ASCII aurora. */}
       <pre
         aria-hidden
@@ -291,6 +288,22 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
           </a>
         </div>
       </div>
+      {/* Preset switcher. */}
+      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/30 p-0.5 backdrop-blur-sm">
+        {ASCII_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => setPreset(p.id)}
+            aria-pressed={preset === p.id}
+            className={`rounded-full px-2.5 py-1 text-[10px] font-medium transition-colors ${
+              preset === p.id ? 'bg-white text-neutral-900' : 'text-white/70 hover:text-white'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
       {/* Pagination dots. */}
       {apps.length > 1 && (
         <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
@@ -316,32 +329,13 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
 // Compact app list
 // ---------------------------------------------------------------------------
 
-const APP_ACCENTS: Record<string, { tile: string; icon: string }> = {
-  todo: {
-    tile: 'border-blue-500/20 bg-blue-500/10',
-    icon: 'text-blue-600 dark:text-blue-400',
-  },
-  board: {
-    tile: 'border-emerald-500/20 bg-emerald-500/10',
-    icon: 'text-emerald-600 dark:text-emerald-400',
-  },
-}
-
-const FALLBACK_ACCENT = {
-  tile: 'border-[var(--color-border)] bg-[var(--color-surface-raised)]',
-  icon: 'text-[var(--color-fg-muted)]',
-}
-
 function AppRow({ app }: { app: HubAppDTO }) {
-  const accent = APP_ACCENTS[app.id] ?? FALLBACK_ACCENT
   return (
     <a
       href={app.url}
       className="flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-overlay)]"
     >
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${accent.tile} ${accent.icon}`}
-      >
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg)]">
         <AppIcon icon={app.icon} size={20} />
       </div>
       <div className="min-w-0 flex-1">
@@ -543,7 +537,7 @@ function HubPage() {
 
       <main className="mx-auto max-w-5xl px-6 pb-16">
         {/* Hero */}
-        <section className="flex flex-col gap-4 pb-6 pt-10 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mb-12 flex flex-col gap-4 pt-10 sm:mb-14 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
             {getRandomGreeting(user.name, greetingIdx)}
           </h1>
