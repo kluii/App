@@ -62,9 +62,12 @@ describe('password policy', () => {
 
   it('has French rule labels', () => {
     const result = validatePassword('test')
-    for (const rule of result.rules) {
-      expect(rule.label).toMatch(/[à-ÿ]/i)
-    }
+    const labels = result.rules.map((r) => r.label)
+    expect(labels).toContain('Au moins 10 caractères')
+    expect(labels).toContain('Au moins 1 majuscule')
+    expect(labels).toContain('Au moins 1 minuscule')
+    expect(labels).toContain('Au moins 1 chiffre')
+    expect(labels).toContain('Au moins 1 symbole')
   })
 
   it('exposes MIN_PASSWORD_LENGTH', () => {

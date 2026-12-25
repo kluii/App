@@ -132,6 +132,22 @@ const server = createServer(async (req, res) => {
       return
     }
 
+    // Rewrite root-level OIDC discovery paths to the Better Auth handler.
+    // TanStack Start file-based routing ignores dot-prefixed directories
+    // (`.well-known/`), so these paths are intercepted here and forwarded
+    // to the oauth-provider endpoints registered under `/api/auth/`.
+    const WELL_KNOWN_REWRITES = {
+      '/.well-known/openid-configuration':
+        '/api/auth/.well-known/openid-configuration',
+      '/.well-known/oauth-authorization-server':
+        '/api/auth/.well-known/oauth-authorization-server',
+    }
+    if (WELL_KNOWN_REWRITES[pathname]) {
+      const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+      url.pathname = WELL_KNOWN_REWRITES[pathname]
+      req.url = url.pathname + url.search
+    }
+
     if (req.method === 'GET' || req.method === 'HEAD') {
       let filePath = null
       try {

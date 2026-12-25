@@ -195,6 +195,9 @@ export const auth = betterAuth({
       oauthConsent: schema.oauthConsent,
       oauthAccessToken: schema.oauthAccessToken,
       oauthRefreshToken: schema.oauthRefreshToken,
+      oauthResource: schema.oauthResource,
+      oauthClientResource: schema.oauthClientResource,
+      oauthClientAssertion: schema.oauthClientAssertion,
     },
   }),
 

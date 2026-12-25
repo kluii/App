@@ -125,12 +125,15 @@ export const verification = pgTable('verification', {
 
 /**
  * JWKS table used by the Better Auth `jwt` plugin to store the server's
- * signing keys. The `jwt` plugin requires this table when `jwt` is enabled.
+ * signing keys.
  */
 export const jwks = pgTable('jwks', {
   id: text('id').primaryKey(),
   publicKey: text('public_key').notNull(),
   privateKey: text('private_key').notNull(),
+  alg: text('alg'),
+  crv: text('crv'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -301,6 +304,61 @@ export const oauthRefreshToken = pgTable(
 /*  Exported schema aggregate (for Better Auth Drizzle adapter)                */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Protected resource the AS issues access tokens for (RFC 8707).
+ * Matches the `oauthResource` model from `@better-auth/oauth-provider`.
+ */
+export const oauthResource = pgTable('oauth_resource', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull().unique(),
+  name: text('name').notNull(),
+  accessTokenTtl: integer('access_token_ttl'),
+  refreshTokenTtl: integer('refresh_token_ttl'),
+  signingAlgorithm: text('signing_algorithm'),
+  signingKeyId: text('signing_key_id'),
+  allowedScopes: text('allowed_scopes').array(),
+  customClaims: jsonb('custom_claims'),
+  dpopBoundAccessTokensRequired: boolean('dpop_bound_access_tokens_required').default(false),
+  disabled: boolean('disabled').default(false),
+  policyVersion: integer('policy_version').default(0),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+})
+
+/**
+ * Join table — which clients are allowed to request which resources.
+ * Matches the `oauthClientResource` model from `@better-auth/oauth-provider`.
+ */
+export const oauthClientResource = pgTable(
+  'oauth_client_resource',
+  {
+    id: text('id').primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    resourceId: text('resource_id')
+      .notNull()
+      .references(() => oauthResource.identifier, { onDelete: 'cascade' }),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    index('oauth_client_resource_client_id_idx').on(t.clientId),
+    index('oauth_client_resource_resource_id_idx').on(t.resourceId),
+    uniqueIndex('oauth_client_resource_unique').on(t.clientId, t.resourceId),
+  ],
+)
+
+/**
+ * Single-use record for `private_key_jwt` client assertion `jti` values.
+ * Matches the `oauthClientAssertion` model from `@better-auth/oauth-provider`.
+ */
+export const oauthClientAssertion = pgTable('oauth_client_assertion', {
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
 export const schema = {
   user,
   session,
@@ -311,4 +369,7 @@ export const schema = {
   oauthConsent,
   oauthAccessToken,
   oauthRefreshToken,
+  oauthResource,
+  oauthClientResource,
+  oauthClientAssertion,
 }
