@@ -44,7 +44,9 @@ const CLIENTS = [
 const sql = postgres(DATABASE_URL, { max: 1 })
 
 function hashSecret(secret) {
-  return createHash('sha256').update(secret).digest('hex')
+  // Match @better-auth/oauth-provider defaultHasher:
+  // SHA-256 digest, then unpadded base64url (43 chars).
+  return createHash('sha256').update(secret).digest('base64url')
 }
 
 async function main() {
@@ -78,7 +80,7 @@ async function main() {
         ${client.skipConsent}, ${client.enableEndSession},
         false, ${['openid', 'profile', 'email', 'offline_access']},
         'client_secret_basic', ${['authorization_code', 'refresh_token']},
-        ${['code']}, false, ${now}, ${now}
+        ${['code']}, true, ${now}, ${now}
       )
     `
 

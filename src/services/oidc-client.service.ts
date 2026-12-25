@@ -12,6 +12,53 @@ import { badRequest, notFound } from './errors'
  * and are NEVER returned by list/get operations.
  */
 
+/**
+ * Hash a client secret the same way `@better-auth/oauth-provider` does:
+ * SHA-256 digest, then unpadded base64url encoding (43 chars).
+ *
+ * Matches `defaultHasher` in the plugin:
+ *   base64Url.encode(new Uint8Array(await createHash("SHA-256").digest(...)), { padding: false })
+ */
+export async function hashClientSecret(secret: string): Promise<string> {
+  const data = new TextEncoder().encode(secret)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
+  const bytes = new Uint8Array(hashBuffer)
+  // base64url without padding: replace +/ with -_ and strip trailing =
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+}
+
+/**
+ * Validate that a URI string uses only http: or https: scheme.
+ * Returns an error message if invalid, null if valid.
+ */
+export function validateHttpUrl(uri: string): string | null {
+  let url: URL
+  try {
+    url = new URL(uri)
+  } catch {
+    return `Invalid URL: ${uri}`
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return `URL must use http: or https: scheme: ${uri}`
+  }
+  return null
+}
+
+/** Validate an array of redirect URIs. Throws badRequest on first failure. */
+function assertValidRedirectUris(uris: string[], field: string): void {
+  for (const uri of uris) {
+    const err = validateHttpUrl(uri)
+    if (err) throw badRequest(`${field}: ${err}`)
+  }
+}
+
 function rowToDTO(row: typeof oauthClientTable.$inferSelect): OidcClientDTO {
   return {
     clientId: row.clientId,
@@ -78,12 +125,9 @@ export async function createOidcClient(
   if (input.redirectUris.length === 0) {
     throw badRequest('At least one redirect URI is required')
   }
-  for (const uri of input.redirectUris) {
-    try {
-      new URL(uri)
-    } catch {
-      throw badRequest(`Invalid redirect URI: ${uri}`)
-    }
+  assertValidRedirectUris(input.redirectUris, 'redirectUris')
+  if (input.postLogoutRedirectUris) {
+    assertValidRedirectUris(input.postLogoutRedirectUris, 'postLogoutRedirectUris')
   }
 
   // Generate credentials.
@@ -91,14 +135,8 @@ export async function createOidcClient(
   const clientSecret = crypto.randomUUID() + crypto.randomUUID()
 
   // Hash the secret the same way @better-auth/oauth-provider does
-  // (SHA-256 hex) so the token endpoint can verify it.
-  const encoder = new TextEncoder()
-  const data = encoder.encode(clientSecret)
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  const hashedSecret = hashArray
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
+  // (SHA-256, unpadded base64url) so the token endpoint can verify it.
+  const hashedSecret = await hashClientSecret(clientSecret)
 
   const now = new Date()
   await db.insert(oauthClientTable).values({
@@ -115,7 +153,7 @@ export async function createOidcClient(
     tokenEndpointAuthMethod: 'client_secret_basic',
     grantTypes: ['authorization_code', 'refresh_token'],
     responseTypes: ['code'],
-    requirePKCE: false,
+    requirePKCE: true,
     userId: ownerUserId ?? null,
     createdAt: now,
     updatedAt: now,
@@ -154,16 +192,13 @@ export async function updateOidcClient(
     if (input.redirectUris.length === 0) {
       throw badRequest('At least one redirect URI is required')
     }
-    for (const uri of input.redirectUris) {
-      try {
-        new URL(uri)
-      } catch {
-        throw badRequest(`Invalid redirect URI: ${uri}`)
-      }
-    }
+    assertValidRedirectUris(input.redirectUris, 'redirectUris')
     updates.redirectUris = input.redirectUris
   }
   if (input.postLogoutRedirectUris !== undefined) {
+    if (input.postLogoutRedirectUris !== null) {
+      assertValidRedirectUris(input.postLogoutRedirectUris, 'postLogoutRedirectUris')
+    }
     updates.postLogoutRedirectUris = input.postLogoutRedirectUris
   }
   if (input.skipConsent !== undefined) {
