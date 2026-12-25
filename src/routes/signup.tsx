@@ -10,6 +10,7 @@ import { Check } from 'lucide-react'
 import { authClient } from '~/lib/auth-client'
 import { getConfig } from '~/lib/api-client'
 import { validatePassword } from '~/lib/password'
+import { safeRedirectPath } from '~/lib/oidc'
 import { KluiLogo } from '~/components/KluiLogo'
 
 export const Route = createFileRoute('/signup')({
@@ -55,8 +56,9 @@ function SignupPage() {
       if (result.error) {
         setError(result.error.message ?? 'Échec de l’inscription')
       } else {
-        const redirect =
-          typeof search.redirect === 'string' ? search.redirect : '/'
+        const redirect = safeRedirectPath(
+          typeof search.redirect === 'string' ? search.redirect : null,
+        )
         navigate({ to: redirect })
       }
     } catch (err) {

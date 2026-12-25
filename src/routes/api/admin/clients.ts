@@ -15,10 +15,23 @@ import { errorResponse, parseBody } from '../-helpers'
  *         (includes plaintext `clientSecret` ONCE)
  */
 
+/** Zod schema for http:/https: URLs only. */
+const httpUrlSchema = z.string().refine(
+  (val) => {
+    try {
+      const url = new URL(val)
+      return url.protocol === 'http:' || url.protocol === 'https:'
+    } catch {
+      return false
+    }
+  },
+  { message: 'Must be a valid http:// or https:// URL' },
+)
+
 const createClientSchema = z.object({
   name: z.string().min(1),
-  redirectUris: z.array(z.string().url()).min(1),
-  postLogoutRedirectUris: z.array(z.string().url()).optional(),
+  redirectUris: z.array(httpUrlSchema).min(1),
+  postLogoutRedirectUris: z.array(httpUrlSchema).optional(),
   skipConsent: z.boolean().optional(),
   enableEndSession: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),

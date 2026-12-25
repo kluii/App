@@ -269,9 +269,13 @@ export const auth = betterAuth({
           }
 
           const isFirstUser = existing === 0
+          // Only promote via ADMIN_EMAIL when this is the first user OR the
+          // email is verified — never promote an unverified email/password
+          // signup claiming to be the admin address.
           const isAdminEmail =
             ADMIN_EMAIL.length > 0 &&
-            user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+            user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
+            (isFirstUser || user.emailVerified === true)
 
           const data = {
             ...user,

@@ -11,6 +11,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { authClient } from '~/lib/auth-client'
 import { getConfig } from '~/lib/api-client'
+import { safeRedirectPath } from '~/lib/oidc'
 import { KluiLogo } from '~/components/KluiLogo'
 
 export const Route = createFileRoute('/login')({
@@ -85,8 +86,9 @@ function LoginPage() {
           result.error.message ?? 'E-mail ou mot de passe incorrect',
         )
       } else {
-        const redirect =
-          typeof search.redirect === 'string' ? search.redirect : '/'
+        const redirect = safeRedirectPath(
+          typeof search.redirect === 'string' ? search.redirect : null,
+        )
         navigate({ to: redirect })
       }
     } catch (err) {
@@ -102,8 +104,9 @@ function LoginPage() {
     try {
       await authClient.signIn.social({
         provider,
-        callbackURL:
-          typeof search.redirect === 'string' ? search.redirect : '/',
+        callbackURL: safeRedirectPath(
+          typeof search.redirect === 'string' ? search.redirect : null,
+        ),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Échec de la connexion')

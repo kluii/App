@@ -16,10 +16,23 @@ import { errorResponse, parseBody } from '../-helpers'
  * DELETE -> `{ ok: true }`
  */
 
+/** Zod schema for http:/https: URLs only. */
+const httpUrlSchema = z.string().refine(
+  (val) => {
+    try {
+      const url = new URL(val)
+      return url.protocol === 'http:' || url.protocol === 'https:'
+    } catch {
+      return false
+    }
+  },
+  { message: 'Must be a valid http:// or https:// URL' },
+)
+
 const updateClientSchema = z.object({
   name: z.string().min(1).optional(),
-  redirectUris: z.array(z.string().url()).min(1).optional(),
-  postLogoutRedirectUris: z.array(z.string().url()).nullable().optional(),
+  redirectUris: z.array(httpUrlSchema).min(1).optional(),
+  postLogoutRedirectUris: z.array(httpUrlSchema).nullable().optional(),
   skipConsent: z.boolean().optional(),
   enableEndSession: z.boolean().optional(),
   disabled: z.boolean().optional(),

@@ -5,12 +5,25 @@ import { z } from 'zod'
  * OIDC client input validation tests.
  *
  * Tests the zod schemas used by the admin client API routes.
+ * Redirect URIs are restricted to http:/https: schemes only.
  */
+
+const httpUrlSchema = z.string().refine(
+  (val) => {
+    try {
+      const url = new URL(val)
+      return url.protocol === 'http:' || url.protocol === 'https:'
+    } catch {
+      return false
+    }
+  },
+  { message: 'Must be a valid http:// or https:// URL' },
+)
 
 const createClientSchema = z.object({
   name: z.string().min(1),
-  redirectUris: z.array(z.string().url()).min(1),
-  postLogoutRedirectUris: z.array(z.string().url()).optional(),
+  redirectUris: z.array(httpUrlSchema).min(1),
+  postLogoutRedirectUris: z.array(httpUrlSchema).optional(),
   skipConsent: z.boolean().optional(),
   enableEndSession: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),
@@ -18,8 +31,8 @@ const createClientSchema = z.object({
 
 const updateClientSchema = z.object({
   name: z.string().min(1).optional(),
-  redirectUris: z.array(z.string().url()).min(1).optional(),
-  postLogoutRedirectUris: z.array(z.string().url()).nullable().optional(),
+  redirectUris: z.array(httpUrlSchema).min(1).optional(),
+  postLogoutRedirectUris: z.array(httpUrlSchema).nullable().optional(),
   skipConsent: z.boolean().optional(),
   enableEndSession: z.boolean().optional(),
   disabled: z.boolean().optional(),
@@ -30,6 +43,14 @@ describe('OIDC client input validation', () => {
     const result = createClientSchema.safeParse({
       name: 'Klui Board',
       redirectUris: ['https://board.klui.fr/api/auth/callback'],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('accepts http: localhost URLs', () => {
+    const result = createClientSchema.safeParse({
+      name: 'Dev App',
+      redirectUris: ['http://localhost:3000/callback'],
     })
     expect(result.success).toBe(true)
   })
@@ -54,6 +75,30 @@ describe('OIDC client input validation', () => {
     const result = createClientSchema.safeParse({
       name: 'Test',
       redirectUris: ['not-a-valid-url'],
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects non-http(s) scheme redirect URIs', () => {
+    for (const uri of [
+      'ftp://example.com/callback',
+      'javascript:alert(1)',
+      'data:text/html,<script>',
+      'file:///etc/passwd',
+    ]) {
+      const result = createClientSchema.safeParse({
+        name: 'Test',
+        redirectUris: [uri],
+      })
+      expect(result.success).toBe(false)
+    }
+  })
+
+  it('rejects non-http(s) scheme in postLogoutRedirectUris', () => {
+    const result = createClientSchema.safeParse({
+      name: 'Test',
+      redirectUris: ['https://example.com/callback'],
+      postLogoutRedirectUris: ['ftp://example.com/logout'],
     })
     expect(result.success).toBe(false)
   })
@@ -83,14 +128,16 @@ describe('OIDC client input validation', () => {
     expect(result.success).toBe(true)
   })
 
-  it('rejects invalid URI in update', () => {
+  it('rejects empty redirectUris in update', () => {
+    const result = updateClientSchema.safeParse({ redirectUris: [] })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects non-http(s) scheme in update redirectUris', () => {
     const result = updateClientSchema.safeParse({
-      redirectUris: ['ftp://invalid'],
+      redirectUris: ['ftp://example.com/callback'],
     })
-    // z.string().url() accepts any valid URL scheme, so ftp:// is technically valid
-    // But empty array is rejected
-    const emptyResult = updateClientSchema.safeParse({ redirectUris: [] })
-    expect(emptyResult.success).toBe(false)
+    expect(result.success).toBe(false)
   })
 
   it('accepts null postLogoutRedirectUris in update', () => {
