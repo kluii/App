@@ -1,5 +1,5 @@
 /**
- * Shared domain contracts for Klui Auth.
+ * Shared domain contracts for Klui.
  */
 
 // ---------------------------------------------------------------------------
@@ -66,3 +66,26 @@ export interface PublicConfigDTO {
   winkfoldStyle: string
   hasUsers: boolean
 }
+
+// ---------------------------------------------------------------------------
+// Klui Hub
+// ---------------------------------------------------------------------------
+
+/** A configured Klui app in the hub launcher. */
+export interface HubAppDTO {
+  id: 'todo' | 'board'
+  name: string
+  description: string
+  url: string
+  icon: string
+}
+
+/** Widget data result for a single Klui app. */
+export interface HubWidgetDTO {
+  status: 'ok' | 'unlinked' | 'error'
+  url: string
+  data?: unknown
+}
+
+/** Aggregated widget response keyed by app id. */
+export type HubWidgetsDTO = Partial<Record<'todo' | 'board', HubWidgetDTO>>
