@@ -79,7 +79,7 @@ async function main() {
         ${client.redirectUris}, ${client.postLogoutRedirectUris},
         ${client.skipConsent}, ${client.enableEndSession},
         false, ${['openid', 'profile', 'email', 'offline_access']},
-        'client_secret_basic', ${['authorization_code', 'refresh_token']},
+        'client_secret_post', ${['authorization_code', 'refresh_token']},
         ${['code']}, true, ${now}, ${now}
       )
     `

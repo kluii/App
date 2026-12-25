@@ -150,7 +150,7 @@ export async function createOidcClient(
     enableEndSession: input.enableEndSession ?? false,
     disabled: false,
     scopes: input.scopes ?? ['openid', 'profile', 'email', 'offline_access'],
-    tokenEndpointAuthMethod: 'client_secret_basic',
+    tokenEndpointAuthMethod: 'client_secret_post',
     grantTypes: ['authorization_code', 'refresh_token'],
     responseTypes: ['code'],
     requirePKCE: true,
