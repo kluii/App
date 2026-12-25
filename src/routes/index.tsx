@@ -289,19 +289,25 @@ function TodoWidget({ widget }: { widget: HubWidgetDTO }) {
     tasks?: { id: string; title: string; priority?: string; dueToday?: boolean }[]
     todayCount?: number
     overdueCount?: number
+    completedTodayCount?: number
   } | undefined
 
   const tasks = data?.tasks?.slice(0, 5) ?? []
 
   return (
     <div className="space-y-3">
-      {(data?.todayCount !== undefined || data?.overdueCount !== undefined) && (
+      {(data?.todayCount !== undefined ||
+        data?.overdueCount !== undefined ||
+        (data?.completedTodayCount !== undefined && data.completedTodayCount > 0)) && (
         <div className="flex gap-4 text-xs text-[var(--color-fg-muted)]">
           {data.todayCount !== undefined && (
             <span>{data.todayCount} aujourd’hui</span>
           )}
           {data.overdueCount !== undefined && data.overdueCount > 0 && (
             <span className="text-[var(--color-fg)]">{data.overdueCount} en retard</span>
+          )}
+          {data.completedTodayCount !== undefined && data.completedTodayCount > 0 && (
+            <span>{data.completedTodayCount} terminée{data.completedTodayCount > 1 ? 's' : ''}</span>
           )}
         </div>
       )}
@@ -338,15 +344,27 @@ function BoardWidget({ widget }: { widget: HubWidgetDTO }) {
   }
 
   const data = widget.data as {
+    boardCount?: number
+    activeCardCount?: number
     boards?: { id: string; name: string; cardCount?: number }[]
-    activeCards?: { id: string; title: string; boardName?: string; columnName?: string }[]
+    cards?: { id: string; title: string; boardName?: string; columnName?: string }[]
   } | undefined
 
   const boards = data?.boards?.slice(0, 4) ?? []
-  const activeCards = data?.activeCards?.slice(0, 5) ?? []
+  const cards = data?.cards?.slice(0, 5) ?? []
 
   return (
     <div className="space-y-4">
+      {(data?.boardCount !== undefined || data?.activeCardCount !== undefined) && (
+        <div className="flex gap-4 text-xs text-[var(--color-fg-muted)]">
+          {data.boardCount !== undefined && (
+            <span>{data.boardCount} tableau{data.boardCount > 1 ? 'x' : ''}</span>
+          )}
+          {data.activeCardCount !== undefined && data.activeCardCount > 0 && (
+            <span>{data.activeCardCount} carte{data.activeCardCount > 1 ? 's' : ''} active{data.activeCardCount > 1 ? 's' : ''}</span>
+          )}
+        </div>
+      )}
       {boards.length > 0 && (
         <div>
           <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">Tableaux récents</p>
@@ -364,11 +382,11 @@ function BoardWidget({ widget }: { widget: HubWidgetDTO }) {
           </ul>
         </div>
       )}
-      {activeCards.length > 0 && (
+      {cards.length > 0 && (
         <div>
           <p className="mb-2 text-xs font-medium text-[var(--color-muted)]">Cartes actives</p>
           <ul className="space-y-1.5">
-            {activeCards.map((card) => (
+            {cards.map((card) => (
               <li key={card.id} className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2">
                 <Kanban size={14} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
                 <span className="flex-1 truncate text-sm text-[var(--color-fg)]">{card.title}</span>
@@ -382,7 +400,7 @@ function BoardWidget({ widget }: { widget: HubWidgetDTO }) {
           </ul>
         </div>
       )}
-      {boards.length === 0 && activeCards.length === 0 && (
+      {boards.length === 0 && cards.length === 0 && (
         <p className="py-4 text-sm text-[var(--color-muted)]">Aucun tableau récent</p>
       )}
     </div>
@@ -399,7 +417,7 @@ function HubPage() {
 
   const { data: session, isPending: sessionPending } = authClient.useSession()
 
-  const { data: me } = useQuery({
+  const { data: me, error: meError } = useQuery({
     queryKey: ['me'],
     queryFn: getMe,
     enabled: !!session,
@@ -430,7 +448,7 @@ function HubPage() {
   // Global Cmd+K / Ctrl+K handler.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPaletteOpen((o) => !o)
       }
@@ -444,11 +462,31 @@ function HubPage() {
     navigate({ to: '/login' })
   }
 
-  if (sessionPending || !session || !me) {
+  if (sessionPending || !session) {
     return (
       <div className="min-h-screen bg-[var(--color-bg)]">
         <main className="mx-auto max-w-5xl px-4 py-8">
           <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
+        </main>
+      </div>
+    )
+  }
+
+  if (meError || !me) {
+    return (
+      <div className="min-h-screen bg-[var(--color-bg)]">
+        <main className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-16 text-center">
+          <AlertCircle size={24} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+          <p className="text-sm text-[var(--color-fg-muted)]">
+            Impossible de charger votre profil
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="text-xs font-medium text-[var(--color-fg)] underline underline-offset-4 hover:opacity-80"
+          >
+            Se déconnecter
+          </button>
         </main>
       </div>
     )
