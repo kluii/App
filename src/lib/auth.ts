@@ -166,6 +166,21 @@ const passwordPolicyMiddleware = createAuthMiddleware(async (ctx) => {
 const OIDC_SCOPES = ['openid', 'profile', 'email', 'offline_access'] as const
 
 /**
+ * Origins allowed to use plain-HTTP OAuth redirect URIs.
+ *
+ * The OAuth provider rejects `http:` redirect URIs on non-loopback hosts by
+ * default, which is correct for any HTTPS deployment. A LAN/test deployment
+ * served over plain HTTP lists the exact origins of its client apps here,
+ * comma-separated. Empty (the default) keeps the strict policy.
+ */
+const INSECURE_REDIRECT_ORIGINS = (
+  process.env.KLUI_OAUTH_INSECURE_REDIRECT_ORIGINS ?? ''
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
+/**
  * Build the public avatar URL for a user. Used in OIDC `picture` claims.
  */
 function avatarUrlForUserId(userId: string): string {
@@ -182,6 +197,12 @@ export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
 
   disabledPaths: ['/token'],
+
+  advanced: {
+    // Distinct cookie prefix so Auth's session cookie never collides
+    // with Board/Todo cookies when hosted on the same IP/host across ports.
+    cookiePrefix: 'klui-auth',
+  },
 
   database: drizzleAdapter(db, {
     provider: 'pg',
@@ -318,6 +339,12 @@ export const auth = betterAuth({
       scopes: [...OIDC_SCOPES],
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
+      ...(INSECURE_REDIRECT_ORIGINS.length > 0
+        ? {
+            allowInsecureRedirectUri: (url: URL) =>
+              INSECURE_REDIRECT_ORIGINS.includes(url.origin),
+          }
+        : {}),
       clientPrivileges: ({ user }) => {
         return user?.role === 'admin'
       },
