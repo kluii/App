@@ -23,7 +23,7 @@ import {
 import { KluiLogo } from '~/components/KluiLogo'
 import { Avatar } from '~/components/Avatar'
 import { authClient } from '~/lib/auth-client'
-import { getMe, getHubApps } from '~/lib/api-client'
+import { getMe, getHubApps, getHubWidgets } from '~/lib/api-client'
 import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
 import { ASCII_PRESETS, generateAsciiArt, type AsciiPresetId } from '~/lib/ascii-art'
 import type { HubAppDTO, UserDTO } from '~/types/auth'
@@ -449,6 +449,11 @@ function UserMenu({
   )
 }
 
+/** Local browser time as HHhMM (e.g. 01h30). */
+function formatClock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 // ---------------------------------------------------------------------------
 // Hub page
 // ---------------------------------------------------------------------------
@@ -473,6 +478,40 @@ function HubPage() {
     queryFn: getHubApps,
     staleTime: 30_000,
   })
+
+  const apps = appsData?.apps ?? []
+
+  // Local browser clock, refreshed every 30s.
+  const [time, setTime] = useState(() => formatClock(new Date()))
+  useEffect(() => {
+    const id = setInterval(() => setTime(formatClock(new Date())), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
+  // Light widget query — only when Klui Todo is configured — for the
+  // today's-task count in the hero subtitle.
+  const hasTodo = apps.some((a) => a.id === 'todo')
+  const { data: widgets } = useQuery({
+    queryKey: ['hub-widgets'],
+    queryFn: getHubWidgets,
+    enabled: !!session && hasTodo,
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  const todoWidget = widgets?.todo
+  const todayCount =
+    todoWidget && todoWidget.status === 'ok'
+      ? (todoWidget.data as { todayCount?: number } | undefined)?.todayCount
+      : undefined
+  const subtitle =
+    todayCount === undefined
+      ? `Il est ${time}.`
+      : todayCount === 0
+        ? `Il est ${time}, aucune tâche prévue pour aujourd’hui.`
+        : todayCount === 1
+          ? `Il est ${time} et vous avez 1 tâche pour aujourd’hui.`
+          : `Il est ${time} et vous avez ${todayCount} tâches pour aujourd’hui.`
 
   // Redirect to login when unauthenticated.
   useEffect(() => {
@@ -529,7 +568,6 @@ function HubPage() {
   }
 
   const user = me.user
-  const apps = appsData?.apps ?? []
   const isAdmin = user.role === 'admin'
 
   return (
@@ -548,9 +586,12 @@ function HubPage() {
       <main className="mx-auto max-w-5xl px-6 pb-16">
         {/* Hero */}
         <section className="mb-20 flex flex-col gap-4 pt-10 sm:mb-24 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
-            {getRandomGreeting(user.name, greetingIdx)}
-          </h1>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
+              {getRandomGreeting(user.name, greetingIdx)}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--color-muted)]">{subtitle}</p>
+          </div>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
