@@ -206,11 +206,11 @@ function ProfilePage() {
           <div className="flex items-start gap-6">
             <div className="flex flex-col items-center gap-3">
               <Avatar userId={user.id} name={user.name} size={80} />
-              <div className="flex gap-2">
+              <div className="flex w-44 flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
                 >
                   <Upload size={14} strokeWidth={1.5} />
                   Téléverser
@@ -219,7 +219,7 @@ function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => removeAvatarMutation.mutate()}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
                   >
                     <Camera size={14} strokeWidth={1.5} />
                     Réinitialiser
