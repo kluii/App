@@ -1,7 +1,7 @@
 /**
  * Deterministic colorful ASCII art generators for the Klui Hub featured
- * app banner. Five presets: aurora waves, topographic ridgelines,
- * desert dunes, prismatic light beams, and nebula clouds.
+ * app banner. Three presets: aurora waves, nebula clouds, and prismatic
+ * light beams.
  *
  * Pure functions — same preset and seed always render the same art.
  */
@@ -12,7 +12,7 @@ export interface AsciiRun {
   color: string
 }
 
-export type AsciiPresetId = 'aurora' | 'topo' | 'dunes' | 'prism' | 'nebula'
+export type AsciiPresetId = 'aurora' | 'nebula' | 'prism'
 
 export interface AsciiPreset {
   id: AsciiPresetId
@@ -28,24 +28,14 @@ export const ASCII_PRESETS: AsciiPreset[] = [
     sky: 'linear-gradient(180deg, #14122e 0%, #1b2a6b 48%, #0f3d2e 100%)',
   },
   {
-    id: 'topo',
-    label: 'Topo',
-    sky: 'linear-gradient(180deg, #191a38 0%, #3b2a4d 38%, #8a4b32 72%, #d98a5f 100%)',
-  },
-  {
-    id: 'dunes',
-    label: 'Dunes',
-    sky: 'linear-gradient(180deg, #1a1b3a 0%, #2d2a55 40%, #7a4a3a 78%, #c98a4b 100%)',
+    id: 'nebula',
+    label: 'Nébuleuse',
+    sky: 'linear-gradient(180deg, #050816 0%, #0b1030 55%, #131a3a 100%)',
   },
   {
     id: 'prism',
     label: 'Prisme',
     sky: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0c1a2e 100%)',
-  },
-  {
-    id: 'nebula',
-    label: 'Nébuleuse',
-    sky: 'linear-gradient(180deg, #050816 0%, #0b1030 55%, #131a3a 100%)',
   },
 ]
 
@@ -175,118 +165,6 @@ export function generateAuroraAscii(
 }
 
 // ---------------------------------------------------------------------------
-// Topo — contour ridgelines in a warm sunset palette
-// ---------------------------------------------------------------------------
-
-const TOPO_COLORS = ['#4c4a7d', '#6b4a6b', '#8a4b32', '#c96f4a', '#d97706', '#fbbf24', '#fdba74', '#ffedd5']
-
-function generateTopoAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
-  const cells = emptyGrid(cols, rows)
-  const peaks = [
-    { cx: cols * 0.3, cy: rows * 0.38, h: 1.0, r: rows * 0.55 },
-    { cx: cols * 0.68, cy: rows * 0.62, h: 0.75, r: rows * 0.45 },
-    { cx: cols * 0.85, cy: rows * 0.25, h: 0.55, r: rows * 0.35 },
-  ]
-  const field = (x: number, y: number) => {
-    let e = 0
-    for (const p of peaks) {
-      const dx = (x - p.cx) / 1.7 // char aspect: x cells are narrower
-      const dy = y - p.cy
-      e += p.h * Math.exp(-(dx * dx + dy * dy) / (p.r * p.r))
-    }
-    e += 0.1 * Math.sin(x * 0.21 + seed) * Math.cos(y * 0.53 + seed * 0.7)
-    e += 0.05 * Math.sin(x * 0.07 - y * 0.31 + seed * 1.3)
-    return e
-  }
-  const LEVELS = 9
-  const bandChar = ['~', '~', '-', '-', '_', '/', '\\', '░', '▒', '▓']
-  const band = (e: number) => Math.max(0, Math.min(LEVELS - 1, Math.floor(e * LEVELS)))
-
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const b = band(field(x, y))
-      const bR = band(field(x + 1, y))
-      const bD = band(field(x, y + 1))
-      const color = TOPO_COLORS[Math.min(TOPO_COLORS.length - 1, b)]
-      if (b !== bR || b !== bD) {
-        cells[y][x] = { ch: bandChar[b], color }
-      } else if (b >= 7 && hash2(x, y, seed + 61) < (b === 8 ? 0.5 : 0.3)) {
-        // Sparse fill gives the high peaks body.
-        cells[y][x] = { ch: bandChar[b], color }
-      }
-    }
-  }
-
-  return encode(cells)
-}
-
-// ---------------------------------------------------------------------------
-// Dunes — wind-sculpted ridges with feathered shadow faces
-// ---------------------------------------------------------------------------
-
-const DUNE_RAMP = '·:-=+▒▓'
-const DUNE_CREST = ['#fbbf24', '#f59e0b', '#fcd34d', '#e8c39e']
-const DUNE_STARS = ['#8b8cc9', '#a5b4fc', '#c7d2fe']
-
-const DUNE_LAYERS = [
-  { base: 0.4, amp: 0.05, f: 0.085, p: 0.0, pal: ['#6b5b8a', '#7d6b9e', '#8d7bb0'], dark: '#4a3f63', crest: ['#e8c39e', '#d9a066'] },
-  { base: 0.63, amp: 0.055, f: 0.07, p: 2.1, pal: ['#b97a45', '#c98a4b', '#a86b3c'], dark: '#8a5a30', crest: DUNE_CREST },
-  { base: 0.86, amp: 0.045, f: 0.1, p: 4.0, pal: ['#8a4b2a', '#a05a30', '#73391f'], dark: '#4a2818', crest: DUNE_CREST },
-]
-
-function generateDunesAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
-  const cells = emptyGrid(cols, rows)
-  // Sparse stars in the twilight sky.
-  for (let y = 0; y < Math.floor(rows * 0.38); y++) {
-    for (let x = 0; x < cols; x++) {
-      if (hash2(x, y, seed + 101) < 0.035) {
-        cells[y][x] = {
-          ch: pick(['·', '+', '·'], hash2(x, y, seed + 202)),
-          color: pick(DUNE_STARS, hash2(x, y, seed + 303)),
-        }
-      }
-    }
-  }
-
-  // Ridges computed back-to-front, clamped so layers never cross.
-  let prevRidge: number[] = new Array(cols).fill(-Infinity)
-  DUNE_LAYERS.forEach((L, li) => {
-    const s = seed + li * 31
-    const ridge: number[] = []
-    for (let x = 0; x < cols; x++) {
-      const t = x * L.f + L.p + seed * 0.5
-      const own = (L.base + L.amp * Math.sin(t) + L.amp * 0.35 * Math.sin(2 * t + 1.2)) * rows
-      ridge.push(Math.max(own, prevRidge[x] + 2))
-    }
-    for (let x = 0; x < cols; x++) {
-      const yr = ridge[x]
-      const slope = (ridge[Math.min(cols - 1, x + 1)] ?? yr) - yr
-      const palColor = pick(L.pal, hash2(x, li, s + 3))
-      const yEnd = Math.min(rows - 1, Math.ceil(yr + 11))
-      for (let y = Math.max(0, Math.ceil(yr)); y <= yEnd; y++) {
-        const depth = y - yr
-        if (depth < 1) {
-          // Sunlit crest line.
-          cells[y][x] = {
-            ch: slope > 0.15 ? '\\' : slope < -0.15 ? '/' : '▓',
-            color: pick(L.crest, hash2(x, 0, s + 7)),
-          }
-          continue
-        }
-        // Shadow face fades out with depth.
-        const dens = Math.exp(-depth / 2.4)
-        if (hash2(x, y, s + 11) > dens * 1.3) continue
-        const rampIdx = Math.min(DUNE_RAMP.length - 1, Math.floor(dens * DUNE_RAMP.length))
-        cells[y][x] = { ch: DUNE_RAMP[rampIdx], color: depth > 5 ? L.dark : palColor }
-      }
-    }
-    prevRidge = ridge
-  })
-
-  return encode(cells)
-}
-
-// ---------------------------------------------------------------------------
 // Prisme — diagonal light beams with diffraction streaks
 // ---------------------------------------------------------------------------
 
@@ -302,6 +180,7 @@ interface Beam {
 
 function generatePrismAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
   const cells = emptyGrid(cols, rows)
+
   // Sparse dust motes on the midnight canvas.
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
@@ -445,14 +324,10 @@ export function generateAsciiArt(
   seed: number,
 ): AsciiRun[][] {
   switch (preset) {
-    case 'topo':
-      return generateTopoAscii(cols, rows, seed)
-    case 'dunes':
-      return generateDunesAscii(cols, rows, seed)
-    case 'prism':
-      return generatePrismAscii(cols, rows, seed)
     case 'nebula':
       return generateNebulaAscii(cols, rows, seed)
+    case 'prism':
+      return generatePrismAscii(cols, rows, seed)
     case 'aurora':
     default:
       return generateAuroraAscii(cols, rows, seed)
