@@ -1,3 +1,9 @@
+<div align="center">
+
+[![Klui App — OIDC](./docs/banner.png)](https://app.klui.fr)
+
+</div>
+
 # Klui App
 
 Central minimalist hub launcher and OIDC 2.1 identity provider for the self-hostable [Klui](https://github.com/kluii) ecosystem. Runs at `app.klui.fr` in production.
