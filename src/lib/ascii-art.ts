@@ -1,7 +1,7 @@
 /**
  * Deterministic colorful ASCII art generators for the Klui Hub featured
- * app banner. Four presets: aurora waves, a sakura garden, topographic
- * ridgelines, and layered ocean swells with a rising sun.
+ * app banner. Five presets: aurora waves, topographic ridgelines,
+ * desert dunes, prismatic light beams, and nebula clouds.
  *
  * Pure functions — same preset and seed always render the same art.
  */
@@ -12,7 +12,7 @@ export interface AsciiRun {
   color: string
 }
 
-export type AsciiPresetId = 'aurora' | 'garden' | 'topo' | 'ocean'
+export type AsciiPresetId = 'aurora' | 'topo' | 'dunes' | 'prism' | 'nebula'
 
 export interface AsciiPreset {
   id: AsciiPresetId
@@ -28,19 +28,24 @@ export const ASCII_PRESETS: AsciiPreset[] = [
     sky: 'linear-gradient(180deg, #14122e 0%, #1b2a6b 48%, #0f3d2e 100%)',
   },
   {
-    id: 'garden',
-    label: 'Jardin',
-    sky: 'linear-gradient(165deg, #0a1a4f 0%, #10275e 55%, #0b1c3f 100%)',
-  },
-  {
     id: 'topo',
     label: 'Topo',
     sky: 'linear-gradient(180deg, #191a38 0%, #3b2a4d 38%, #8a4b32 72%, #d98a5f 100%)',
   },
   {
-    id: 'ocean',
-    label: 'Océan',
-    sky: 'linear-gradient(180deg, #04122b 0%, #072a4d 45%, #0a4a6e 100%)',
+    id: 'dunes',
+    label: 'Dunes',
+    sky: 'linear-gradient(180deg, #1a1b3a 0%, #2d2a55 40%, #7a4a3a 78%, #c98a4b 100%)',
+  },
+  {
+    id: 'prism',
+    label: 'Prisme',
+    sky: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0c1a2e 100%)',
+  },
+  {
+    id: 'nebula',
+    label: 'Nébuleuse',
+    sky: 'linear-gradient(180deg, #050816 0%, #0b1030 55%, #131a3a 100%)',
   },
 ]
 
@@ -170,99 +175,6 @@ export function generateAuroraAscii(
 }
 
 // ---------------------------------------------------------------------------
-// Jardin — branches sweeping from top-left, sakura blossoms bottom-right
-// ---------------------------------------------------------------------------
-
-const LEAF_COLORS = ['#34d399', '#4ade80', '#a3e635', '#22c55e', '#84cc16', '#6ee7b7']
-const BLOSSOM_COLORS = ['#f9a8d4', '#fb7185', '#fda4af', '#fbcfe8', '#f472b6']
-const BRANCH_COLORS = ['#92400e', '#78350f', '#a16207']
-
-function generateGardenAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
-  const cells = emptyGrid(cols, rows)
-  const put = (x: number, y: number, ch: string, color: string) => {
-    const xi = Math.round(x)
-    const yi = Math.round(y)
-    if (xi >= 0 && xi < cols && yi >= 0 && yi < rows) cells[yi][xi] = { ch, color }
-  }
-
-  // Diagonal branches sweeping from top-left down to bottom-right.
-  const branches = [
-    { y0: -3, k: 0.3, wob: 1.6, freq: 0.08, phase: 0.5 },
-    { y0: 0, k: 0.17, wob: 1.1, freq: 0.12, phase: 2.4 },
-    { y0: -7, k: 0.4, wob: 2.0, freq: 0.06, phase: 4.1 },
-  ]
-  branches.forEach((b, bi) => {
-    const s = seed + bi * 41
-    const yAt = (x: number) =>
-      b.y0 + b.k * x + b.wob * Math.sin(x * b.freq + b.phase + seed * 0.3)
-    for (let x = 0; x < cols; x++) {
-      const y = yAt(x)
-      if (y < -1 || y > rows) continue
-      const dy = yAt(x + 1) - y
-      const ch = dy > 0.15 ? '\\' : '-'
-      put(x, y, ch, pick(BRANCH_COLORS, hash2(x, 0, s)))
-      if (x < cols * 0.2 && y + 1 < rows) put(x, y + 1, ch, pick(BRANCH_COLORS, hash2(x, 1, s)))
-      // Leaf clusters along the branch.
-      if (x % 6 === 0) {
-        const side = hash2(x, 3, s) > 0.5 ? -1 : 1
-        const cy = y + side * (1 + hash2(x, 5, s))
-        const r = 1.5 + hash2(x, 7, s) * 1.3
-        for (let dx = -3; dx <= 3; dx++) {
-          for (let dy2 = -2; dy2 <= 2; dy2++) {
-            const d = Math.sqrt(dx * dx + dy2 * dy2 * 2.2)
-            if (d > r) continue
-            if (hash2(x + dx, Math.round(cy) + dy2, s + 13) > 0.85 - d * 0.2) continue
-            put(
-              x + dx,
-              cy + dy2,
-              pick(['%', '@', '*'], hash2(x + dx, dy2, s + 29)),
-              pick(LEAF_COLORS, hash2(x + dx, dy2, s + 47)),
-            )
-          }
-        }
-      }
-    }
-  })
-
-  // Sakura blossom masses bottom-right, near the branch ends.
-  const clusters = [
-    { cx: cols * 0.74, cy: rows * 0.72, r: 7 },
-    { cx: cols * 0.9, cy: rows * 0.5, r: 5.5 },
-    { cx: cols * 0.63, cy: rows * 0.94, r: 6 },
-    { cx: cols * 0.85, cy: rows * 0.86, r: 5 },
-    { cx: cols * 0.96, cy: rows * 0.3, r: 4 },
-  ]
-  clusters.forEach((c, ci) => {
-    const s = seed + 300 + ci * 17
-    for (let dx = -11; dx <= 11; dx++) {
-      for (let dy = -6; dy <= 6; dy++) {
-        const d = Math.sqrt(dx * dx + dy * dy * 2.4)
-        if (d > c.r) continue
-        if (hash2(Math.round(c.cx) + dx, Math.round(c.cy) + dy, s) > 0.96 - d * 0.09) continue
-        put(
-          c.cx + dx,
-          c.cy + dy,
-          pick(['*', ',', "'", '.', '*'], hash2(dx, dy, s + 5)),
-          pick(BLOSSOM_COLORS, hash2(dx, dy, s + 11)),
-        )
-      }
-    }
-  })
-
-  // Falling petals.
-  for (let i = 0; i < cols * rows * 0.015; i++) {
-    const x = Math.floor(hash2(i, 1, seed + 501) * cols)
-    const y = Math.floor(rows * 0.3 + hash2(i, 2, seed + 502) * rows * 0.65)
-    if (x < cols * 0.4) continue
-    if (!cells[y][x]) {
-      put(x, y, pick([',', "'", '.'], hash2(i, 3, seed + 503)), pick(BLOSSOM_COLORS, hash2(i, 4, seed + 504)))
-    }
-  }
-
-  return encode(cells)
-}
-
-// ---------------------------------------------------------------------------
 // Topo — contour ridgelines in a warm sunset palette
 // ---------------------------------------------------------------------------
 
@@ -309,68 +221,215 @@ function generateTopoAscii(cols: number, rows: number, seed: number): AsciiRun[]
 }
 
 // ---------------------------------------------------------------------------
-// Océan — layered swells and a rising sun
+// Dunes — wind-sculpted ridges with feathered shadow faces
 // ---------------------------------------------------------------------------
 
-const OCEAN_DEEP = ['#1e3a8a', '#1e40af', '#2563eb']
-const OCEAN_MID = ['#0ea5e9', '#38bdf8', '#3b82f6']
-const OCEAN_CREST = ['#22d3ee', '#2dd4bf', '#67e8f9', '#a5f3fc']
-const FOAM_COLORS = ['#ecfeff', '#fef3c7', '#ccfbf1']
-const SUN_COLORS = ['#fb7185', '#f59e0b', '#fbbf24', '#fdba74', '#f97316']
+const DUNE_RAMP = '·:-=+▒▓'
+const DUNE_CREST = ['#fbbf24', '#f59e0b', '#fcd34d', '#e8c39e']
+const DUNE_STARS = ['#8b8cc9', '#a5b4fc', '#c7d2fe']
 
-function generateOceanAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
+const DUNE_LAYERS = [
+  { base: 0.4, amp: 0.05, f: 0.085, p: 0.0, pal: ['#6b5b8a', '#7d6b9e', '#8d7bb0'], dark: '#4a3f63', crest: ['#e8c39e', '#d9a066'] },
+  { base: 0.63, amp: 0.055, f: 0.07, p: 2.1, pal: ['#b97a45', '#c98a4b', '#a86b3c'], dark: '#8a5a30', crest: DUNE_CREST },
+  { base: 0.86, amp: 0.045, f: 0.1, p: 4.0, pal: ['#8a4b2a', '#a05a30', '#73391f'], dark: '#4a2818', crest: DUNE_CREST },
+]
+
+function generateDunesAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
   const cells = emptyGrid(cols, rows)
-  const put = (x: number, y: number, ch: string, color: string) => {
-    const xi = Math.round(x)
-    const yi = Math.round(y)
-    if (xi >= 0 && xi < cols && yi >= 0 && yi < rows) cells[yi][xi] = { ch, color }
-  }
-
-  // Rising sun disc, upper-right, with retro slits on the lower half.
-  const sx = cols * 0.7
-  const sy = rows * 0.24
-  const rx = 7.5
-  const ry = 3.8
-  for (let dy = -5; dy <= 5; dy++) {
-    for (let dx = -10; dx <= 10; dx++) {
-      const d = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry)
-      if (d > 1) continue
-      if (dy > 0 && dy % 2 === 0) continue
-      const edge = d > 0.72
-      put(
-        sx + dx,
-        sy + dy,
-        edge ? '·' : pick(['@', '%', '#', '*'], hash2(dx, dy, seed + 91)),
-        pick(SUN_COLORS, hash2(dx, dy, seed + 93)),
-      )
-    }
-  }
-
-  // Layered wave bands: clean continuous curves with a deterministic body row.
-  const bands = [
-    { base: 0.42, amp: 0.05, freq: 0.09, phase: 0.0, palette: OCEAN_DEEP, body: false },
-    { base: 0.58, amp: 0.06, freq: 0.12, phase: 1.7, palette: OCEAN_DEEP, body: true },
-    { base: 0.74, amp: 0.07, freq: 0.15, phase: 3.1, palette: OCEAN_MID, body: true },
-    { base: 0.9, amp: 0.05, freq: 0.18, phase: 4.6, palette: OCEAN_MID, body: true },
-  ]
-  bands.forEach((b, bi) => {
-    const s = seed + bi * 23
+  // Sparse stars in the twilight sky.
+  for (let y = 0; y < Math.floor(rows * 0.38); y++) {
     for (let x = 0; x < cols; x++) {
-      const t = x * b.freq + b.phase + seed * 0.4
-      const y = (b.base + b.amp * Math.sin(t)) * rows
-      const crest = Math.sin(t)
-      const ch = crest > 0.8 ? '^' : crest > 0.3 ? '≈' : '~'
-      const color =
-        crest > 0.6
-          ? pick(OCEAN_CREST, hash2(x, bi, s + 11))
-          : pick(b.palette, hash2(x, bi, s + 13))
-      put(x, y, ch, color)
-      if (b.body) put(x, y + 1, crest > 0.3 ? '~' : '-', pick(OCEAN_DEEP, hash2(x, bi, s + 21)))
-      if (crest > 0.92 && hash2(x, bi, s + 23) < 0.4) {
-        put(x, y - 1, '·', pick(FOAM_COLORS, hash2(x, bi, s + 25)))
+      if (hash2(x, y, seed + 101) < 0.035) {
+        cells[y][x] = {
+          ch: pick(['·', '+', '·'], hash2(x, y, seed + 202)),
+          color: pick(DUNE_STARS, hash2(x, y, seed + 303)),
+        }
       }
     }
+  }
+
+  // Ridges computed back-to-front, clamped so layers never cross.
+  let prevRidge: number[] = new Array(cols).fill(-Infinity)
+  DUNE_LAYERS.forEach((L, li) => {
+    const s = seed + li * 31
+    const ridge: number[] = []
+    for (let x = 0; x < cols; x++) {
+      const t = x * L.f + L.p + seed * 0.5
+      const own = (L.base + L.amp * Math.sin(t) + L.amp * 0.35 * Math.sin(2 * t + 1.2)) * rows
+      ridge.push(Math.max(own, prevRidge[x] + 2))
+    }
+    for (let x = 0; x < cols; x++) {
+      const yr = ridge[x]
+      const slope = (ridge[Math.min(cols - 1, x + 1)] ?? yr) - yr
+      const palColor = pick(L.pal, hash2(x, li, s + 3))
+      const yEnd = Math.min(rows - 1, Math.ceil(yr + 11))
+      for (let y = Math.max(0, Math.ceil(yr)); y <= yEnd; y++) {
+        const depth = y - yr
+        if (depth < 1) {
+          // Sunlit crest line.
+          cells[y][x] = {
+            ch: slope > 0.15 ? '\\' : slope < -0.15 ? '/' : '▓',
+            color: pick(L.crest, hash2(x, 0, s + 7)),
+          }
+          continue
+        }
+        // Shadow face fades out with depth.
+        const dens = Math.exp(-depth / 2.4)
+        if (hash2(x, y, s + 11) > dens * 1.3) continue
+        const rampIdx = Math.min(DUNE_RAMP.length - 1, Math.floor(dens * DUNE_RAMP.length))
+        cells[y][x] = { ch: DUNE_RAMP[rampIdx], color: depth > 5 ? L.dark : palColor }
+      }
+    }
+    prevRidge = ridge
   })
+
+  return encode(cells)
+}
+
+// ---------------------------------------------------------------------------
+// Prisme — diagonal light beams with diffraction streaks
+// ---------------------------------------------------------------------------
+
+const PRISM_DUST = ['#334155', '#475569', '#3b3f6b']
+
+interface Beam {
+  ox: number
+  oy: number
+  m: number
+  hw: number
+  ramp: string[]
+}
+
+function generatePrismAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
+  const cells = emptyGrid(cols, rows)
+  // Sparse dust motes on the midnight canvas.
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (hash2(x, y, seed + 401) < 0.025) {
+        cells[y][x] = { ch: '·', color: pick(PRISM_DUST, hash2(x, y, seed + 403)) }
+      }
+    }
+  }
+
+  const beams: Beam[] = [
+    { ox: -10, oy: rows * 0.1, m: 0.42, hw: 4.0, ramp: ['#22d3ee', '#38bdf8', '#6366f1', '#fbbf24', '#fb7185'] },
+    { ox: -10, oy: rows * 0.62, m: 0.42, hw: 3.0, ramp: ['#fb7185', '#fbbf24', '#22d3ee'] },
+    { ox: cols * 0.3, oy: -8, m: 0.55, hw: 3.5, ramp: ['#fbbf24', '#fb923c', '#fb7185', '#c084fc'] },
+    { ox: cols * 0.78, oy: -8, m: -0.38, hw: 2.8, ramp: ['#22d3ee', '#818cf8', '#fda4af'] },
+  ]
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const hits: { t: number; beam: Beam }[] = []
+      for (const b of beams) {
+        const lineY = b.oy + b.m * (x - b.ox)
+        const dist = Math.abs(y - lineY) / Math.sqrt(1 + b.m * b.m)
+        if (dist <= b.hw) hits.push({ t: dist / b.hw, beam: b })
+      }
+      if (hits.length === 0) continue
+      const s = seed + 500
+      const h = hash2(x, y, s)
+      // Interference only where inner cores cross.
+      const cores = hits.filter((hit) => hit.t < 0.45)
+      if (cores.length >= 2) {
+        cells[y][x] = {
+          ch: pick(['*', '+'], h),
+          color: pick(['#e0f2fe', '#fef3c7', '#fce7f3'], hash2(x, y, s + 7)),
+        }
+        continue
+      }
+      const { t, beam } = hits[0]
+      const rampIdx = Math.min(beam.ramp.length - 1, Math.floor(t * beam.ramp.length))
+      if (t < 0.25) {
+        cells[y][x] = {
+          ch: pick(['#', '*', '+'], h),
+          color: pick(['#e0f2fe', '#fef9c3', beam.ramp[rampIdx]], hash2(x, y, s + 13)),
+        }
+      } else if (t < 0.7) {
+        cells[y][x] = { ch: beam.m > 0 ? '╲' : '╱', color: beam.ramp[rampIdx] }
+      } else {
+        cells[y][x] = { ch: ':', color: beam.ramp[rampIdx] }
+      }
+    }
+  }
+
+  return encode(cells)
+}
+
+// ---------------------------------------------------------------------------
+// Nébuleuse — multi-octave density clouds with star-forming cores
+// ---------------------------------------------------------------------------
+
+const NEB_LOW = ['#3730a3', '#4338ca', '#4f46e5', '#6d28d9']
+const NEB_MID = ['#0d9488', '#14b8a6', '#2dd4bf', '#5eead4']
+const NEB_CORE = ['#fb7185', '#f59e0b', '#fbbf24', '#fdba74']
+const NEB_STARS = ['#e0e7ff', '#c7d2fe', '#fef3c7', '#a5b4fc']
+
+function generateNebulaAscii(cols: number, rows: number, seed: number): AsciiRun[][] {
+  const cells = emptyGrid(cols, rows)
+  const blobs = [
+    { cx: cols * 0.28, cy: rows * 0.38, r: rows * 0.34, w: 1.0 },
+    { cx: cols * 0.6, cy: rows * 0.62, r: rows * 0.3, w: 0.85 },
+    { cx: cols * 0.82, cy: rows * 0.26, r: rows * 0.24, w: 0.6 },
+  ]
+  // Anisotropic multi-octave turbulence: elongated horizontal filaments.
+  const turb = (x: number, y: number) => {
+    const wx = x * 0.5 // stretch x → horizontal streaks
+    const t =
+      0.5 +
+      0.32 *
+        Math.sin(wx * 0.11 + Math.sin(y * 0.3 + seed) * 1.8 + seed * 0.7) *
+        Math.cos(y * 0.22 + Math.sin(wx * 0.07 + seed * 1.3) * 1.4) +
+      0.16 * Math.sin(wx * 0.23 + y * 0.35 + seed * 2.1) +
+      0.06 * Math.cos(wx * 0.41 - y * 0.55 + seed * 0.3)
+    return Math.max(0, Math.min(1, t))
+  }
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let f = 0
+      let core = 0
+      for (const b of blobs) {
+        const dx = (x - b.cx) / 1.7
+        const dy = y - b.cy
+        const g = Math.exp(-(dx * dx + dy * dy) / (b.r * b.r))
+        f += b.w * g
+        core = Math.max(core, g * b.w)
+      }
+      const d = f * (0.25 + 1.3 * turb(x, y) ** 2)
+      const h = hash2(x, y, seed + 601)
+      const hc = hash2(x >> 2, y >> 1, seed + 603) // coherent 4x2 color blocks
+      if (d < 0.22) {
+        // Twinkling starfield outside the clouds.
+        if (h < 0.04) {
+          cells[y][x] = {
+            ch: pick(['·', '+', '*', '·'], hash2(x, y, seed + 605)),
+            color: pick(NEB_STARS, hash2(x, y, seed + 607)),
+          }
+        }
+        continue
+      }
+      let ch: string
+      let color: string
+      if (core > 0.5 && d > 0.55) {
+        ch = h > 0.85 ? '▒' : '▓'
+        color = pick(NEB_CORE, hc)
+      } else if (d > 0.8) {
+        ch = h > 0.85 ? '░' : '▒'
+        color = pick(NEB_MID, hc)
+      } else if (d > 0.55) {
+        ch = h > 0.9 ? '+' : h > 0.5 ? '*' : '░'
+        color = pick([...NEB_MID, ...NEB_LOW], hc)
+      } else if (d > 0.35) {
+        ch = h > 0.85 ? ':' : '+'
+        color = pick(NEB_LOW, hc)
+      } else {
+        ch = h > 0.8 ? '.' : ':'
+        color = pick(NEB_LOW, hc)
+      }
+      cells[y][x] = { ch, color }
+    }
+  }
 
   return encode(cells)
 }
@@ -386,12 +445,14 @@ export function generateAsciiArt(
   seed: number,
 ): AsciiRun[][] {
   switch (preset) {
-    case 'garden':
-      return generateGardenAscii(cols, rows, seed)
     case 'topo':
       return generateTopoAscii(cols, rows, seed)
-    case 'ocean':
-      return generateOceanAscii(cols, rows, seed)
+    case 'dunes':
+      return generateDunesAscii(cols, rows, seed)
+    case 'prism':
+      return generatePrismAscii(cols, rows, seed)
+    case 'nebula':
+      return generateNebulaAscii(cols, rows, seed)
     case 'aurora':
     default:
       return generateAuroraAscii(cols, rows, seed)
