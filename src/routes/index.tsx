@@ -19,6 +19,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react'
 import { KluiLogo } from '~/components/KluiLogo'
 import { Avatar } from '~/components/Avatar'
@@ -612,6 +613,21 @@ function HubPage() {
               {apps.map((app) => (
                 <AppRow key={app.id} app={app} />
               ))}
+              <a
+                href="https://github.com/kluii"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-overlay)]"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg)]">
+                  <Sparkles size={20} strokeWidth={1.5} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--color-fg)]">À venir</p>
+                  <p className="truncate text-xs text-[var(--color-muted)]">Restez branchés</p>
+                </div>
+                <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
+              </a>
             </div>
           </>
         ) : (
