@@ -1,7 +1,6 @@
 /**
- * Page compte — modifier le nom d’affichage, prévisualiser et personnaliser
- * l’avatar Winkfold ou téléverser une photo, voir les comptes OAuth liés,
- * les sessions actives, et se déconnecter.
+ * Page compte — modifier le nom d’affichage, téléverser une photo de
+ * profil, voir les comptes OAuth liés, et se déconnecter.
  */
 
 import { useState, useRef, useEffect } from 'react'
@@ -9,7 +8,7 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload, Camera, Shield, Link2 } from 'lucide-react'
 import { Navbar } from '~/components/Navbar'
-import { Avatar, useWinkfoldStyle } from '~/components/Avatar'
+import { Avatar } from '~/components/Avatar'
 import { useToast } from '~/components/Toast'
 import { authClient } from '~/lib/auth-client'
 import {
@@ -19,11 +18,6 @@ import {
   removeAvatar,
   getConfig,
 } from '~/lib/api-client'
-import {
-  WINKFOLD_STYLES,
-  parseWinkfoldStyle,
-  type WinkfoldStyle,
-} from '~/lib/avatar'
 
 export const Route = createFileRoute('/account')({
   component: ProfilePage,
@@ -64,17 +58,6 @@ function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
   })
 }
 
-const STYLE_LABELS_FR: Record<WinkfoldStyle, string> = {
-  all: 'Tous',
-  doodles: 'Gribouillis',
-  blocks: 'Blocs',
-  profiles: 'Profils',
-  bloom: 'Floraison',
-  stamps: 'Tampons',
-  pixels: 'Pixels',
-  blots: 'Taches',
-}
-
 function ProfilePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -99,19 +82,11 @@ function ProfilePage() {
 
   const [name, setName] = useState('')
   const [nameLoaded, setNameLoaded] = useState(false)
-  const [winkfoldStyle, setWinkfoldStyle] = useState<WinkfoldStyle | ''>('')
-  const [styleLoaded, setStyleLoaded] = useState(false)
 
   // Initialize form state from loaded data.
   if (me && !nameLoaded) {
     setName(me.user.name)
     setNameLoaded(true)
-  }
-  if (me && !styleLoaded) {
-    setWinkfoldStyle(
-      (me.user.winkfoldStyle as WinkfoldStyle | null) ?? '',
-    )
-    setStyleLoaded(true)
   }
 
   const updateMutation = useMutation({
@@ -171,13 +146,6 @@ function ProfilePage() {
     updateMutation.mutate({ name })
   }
 
-  const handleSaveStyle = (style: WinkfoldStyle | '') => {
-    setWinkfoldStyle(style)
-    updateMutation.mutate({
-      winkfoldStyle: style === '' ? null : style,
-    })
-  }
-
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -206,11 +174,11 @@ function ProfilePage() {
           <div className="flex items-start gap-6">
             <div className="flex flex-col items-center gap-3">
               <Avatar userId={user.id} name={user.name} size={80} />
-              <div className="flex gap-2">
+              <div className="flex w-44 flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
                 >
                   <Upload size={14} strokeWidth={1.5} />
                   Téléverser
@@ -219,7 +187,7 @@ function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => removeAvatarMutation.mutate()}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
                   >
                     <Camera size={14} strokeWidth={1.5} />
                     Réinitialiser
@@ -284,39 +252,6 @@ function ProfilePage() {
             </div>
           </div>
 
-          {/* Winkfold style picker */}
-          <div>
-            <p className="mb-2 text-sm font-medium text-[var(--color-fg)]">
-              Style d’avatar Winkfold
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => handleSaveStyle('')}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  winkfoldStyle === ''
-                    ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
-                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)]'
-                }`}
-              >
-                Par défaut ({STYLE_LABELS_FR[parseWinkfoldStyle(config?.winkfoldStyle)]})
-              </button>
-              {WINKFOLD_STYLES.filter((s) => s !== 'all').map((style) => (
-                <button
-                  key={style}
-                  type="button"
-                  onClick={() => handleSaveStyle(style)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    winkfoldStyle === style
-                      ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
-                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)]'
-                  }`}
-                >
-                  {STYLE_LABELS_FR[style]}
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
 
         {/* Linked accounts */}

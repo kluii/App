@@ -17,8 +17,6 @@ export interface UserDTO {
   role: UserRole
   /** Custom uploaded profile picture as a validated data URL, or null. */
   image: string | null
-  /** Optional Winkfold style preference override. */
-  winkfoldStyle: string | null
   createdAt: string
 }
 
@@ -29,7 +27,6 @@ export interface ResolvedUser {
   email: string
   role: UserRole
   image: string | null
-  winkfoldStyle: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -63,7 +60,6 @@ export interface PublicConfigDTO {
   allowSignup: boolean
   githubEnabled: boolean
   discordEnabled: boolean
-  winkfoldStyle: string
   hasUsers: boolean
 }
 

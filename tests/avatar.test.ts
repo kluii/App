@@ -1,54 +1,37 @@
 import { describe, it, expect } from 'vitest'
-import {
-  buildAvatarUrl,
-  parseWinkfoldStyle,
-  avatarUrlForUser,
-  WINKFOLD_STYLES,
-  DEFAULT_WINKFOLD_STYLE,
-} from '~/lib/avatar'
+import { generateAvatarSvg } from '~/lib/avatar'
 
-describe('winkfold avatar', () => {
-  it('parses valid style', () => {
-    expect(parseWinkfoldStyle('stamps')).toBe('stamps')
-    expect(parseWinkfoldStyle('doodles')).toBe('doodles')
+describe('generateAvatarSvg (minidenticons)', () => {
+  it('returns an SVG document', () => {
+    const svg = generateAvatarSvg('user-123')
+    expect(svg).toContain('<svg')
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"')
+    expect(svg).toContain('</svg>')
   })
 
-  it('falls back to default for invalid style', () => {
-    expect(parseWinkfoldStyle('nonexistent')).toBe(DEFAULT_WINKFOLD_STYLE)
-    expect(parseWinkfoldStyle('')).toBe(DEFAULT_WINKFOLD_STYLE)
-    expect(parseWinkfoldStyle(null)).toBe(DEFAULT_WINKFOLD_STYLE)
-    expect(parseWinkfoldStyle(undefined)).toBe(DEFAULT_WINKFOLD_STYLE)
+  it('is deterministic for the same seed', () => {
+    expect(generateAvatarSvg('user-123')).toBe(generateAvatarSvg('user-123'))
   })
 
-  it('normalizes case and whitespace', () => {
-    expect(parseWinkfoldStyle('  STAMPS  ')).toBe('stamps')
-    expect(parseWinkfoldStyle('Blocks')).toBe('blocks')
+  it('produces different avatars for different seeds', () => {
+    expect(generateAvatarSvg('user-123')).not.toBe(generateAvatarSvg('user-456'))
+    expect(generateAvatarSvg('a@b.c')).not.toBe(generateAvatarSvg('x@y.z'))
   })
 
-  it('builds a valid avatar URL', () => {
-    const url = buildAvatarUrl('user-123', 'stamps')
-    expect(url).toContain('https://winkfold.akoder.xyz/api/avatar')
-    expect(url).toContain('name=user-123')
-    expect(url).toContain('pack=stamps')
+  it('uses the configured saturation and lightness', () => {
+    const svg = generateAvatarSvg('user-123')
+    expect(svg).toContain('65%')
+    expect(svg).toContain('50%')
   })
 
-  it('URL-encodes the seed', () => {
-    const url = buildAvatarUrl('user@example.com', 'stamps')
-    expect(url).toContain('name=user%40example.com')
+  it('renders rect cells inside a viewBox', () => {
+    const svg = generateAvatarSvg('user-123')
+    expect(svg).toContain('viewBox')
+    expect(svg).toContain('<rect')
   })
 
-  it('builds avatar URL for user object', () => {
-    const url = avatarUrlForUser(
-      { id: 'abc', email: 'a@b.c' },
-      'pixels',
-    )
-    expect(url).toContain('name=abc')
-    expect(url).toContain('pack=pixels')
-  })
-
-  it('exports all valid styles', () => {
-    expect(WINKFOLD_STYLES).toContain('stamps')
-    expect(WINKFOLD_STYLES).toContain('doodles')
-    expect(WINKFOLD_STYLES.length).toBe(8)
+  it('handles empty and unicode seeds without throwing', () => {
+    expect(() => generateAvatarSvg('')).not.toThrow()
+    expect(() => generateAvatarSvg('utilisateur-éè')).not.toThrow()
   })
 })

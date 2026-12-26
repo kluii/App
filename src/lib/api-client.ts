@@ -40,7 +40,6 @@ export function getMe(): Promise<{ user: UserDTO }> {
 
 export function updateMe(input: {
   name?: string
-  winkfoldStyle?: string | null
 }): Promise<{ user: UserDTO }> {
   return fetchJson<{ user: UserDTO }>('/api/me', {
     method: 'PATCH',

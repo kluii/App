@@ -8,7 +8,7 @@ import { errorResponse, parseBody, requireUser } from './-helpers'
  * `/api/me/avatar` — custom profile picture management.
  *
  * POST   -> body `{ dataUrl: string }` -> `{ user: UserDTO }`
- * DELETE -> `{ user: UserDTO }` (reverts to generated Winkfold avatar)
+ * DELETE -> `{ user: UserDTO }` (reverts to the generated identicon avatar)
  */
 
 const postAvatarSchema = z.object({

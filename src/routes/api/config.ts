@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { sql as drizzleSql } from 'drizzle-orm'
 import { db } from '~/db'
-import { parseWinkfoldStyle } from '~/lib/avatar'
 import { GITHUB_ENABLED, DISCORD_ENABLED } from '~/lib/auth'
 import type { PublicConfigDTO } from '~/types/auth'
 
@@ -9,7 +8,7 @@ import type { PublicConfigDTO } from '~/types/auth'
  * Public runtime configuration.
  *
  * Returns whether signups are allowed, which OAuth providers are configured,
- * which Winkfold avatar style is active, and whether any users exist yet.
+ * and whether any users exist yet.
  *
  * No authentication required — this is intentionally public.
  */
@@ -18,7 +17,6 @@ export const Route = createFileRoute('/api/config')({
     handlers: {
       GET: async () => {
         const allowSignup = (process.env.ALLOW_SIGNUP ?? 'true') !== 'false'
-        const winkfoldStyle = parseWinkfoldStyle(process.env.WINKFOLD_STYLE)
 
         let hasUsers = false
         try {
@@ -37,7 +35,6 @@ export const Route = createFileRoute('/api/config')({
           allowSignup: !hasUsers ? true : allowSignup,
           githubEnabled: GITHUB_ENABLED,
           discordEnabled: DISCORD_ENABLED,
-          winkfoldStyle,
           hasUsers,
         }
 
