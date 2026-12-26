@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { user as userTable } from '~/db/schema'
 import type { ResolvedUser, UserDTO } from '~/types/auth'
-import { badRequest, notFound } from './errors'
+import { badRequest, forbidden, notFound } from './errors'
 
 /**
  * User service — manages the authenticated user's own profile.
@@ -29,10 +29,25 @@ export async function getMe(user: ResolvedUser): Promise<UserDTO> {
   }
 }
 
+/**
+ * Winkfold style is an admin-only preference. Throws 403 when a
+ * non-admin sends winkfoldStyle in a profile update.
+ */
+export function assertWinkfoldStyleAllowed(
+  user: Pick<ResolvedUser, 'role'>,
+  input: { name?: string; winkfoldStyle?: string | null },
+): void {
+  if (input.winkfoldStyle !== undefined && user.role !== 'admin') {
+    throw forbidden('Only admins can change their Winkfold style')
+  }
+}
+
 export async function updateMe(
   user: ResolvedUser,
   input: { name?: string; winkfoldStyle?: string | null },
 ): Promise<UserDTO> {
+  assertWinkfoldStyleAllowed(user, input)
+
   const updates: Partial<typeof userTable.$inferInsert> = {
     updatedAt: new Date(),
   }

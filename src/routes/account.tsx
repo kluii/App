@@ -284,7 +284,8 @@ function ProfilePage() {
             </div>
           </div>
 
-          {/* Winkfold style picker */}
+          {/* Winkfold style picker — admin only */}
+          {user.role === 'admin' && (
           <div>
             <p className="mb-2 text-sm font-medium text-[var(--color-fg)]">
               Style d’avatar Winkfold
@@ -317,6 +318,7 @@ function ProfilePage() {
               ))}
             </div>
           </div>
+          )}
         </section>
 
         {/* Linked accounts */}

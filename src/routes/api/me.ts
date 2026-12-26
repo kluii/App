@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { getMe, updateMe } from '~/services/user.service'
+import { getMe, updateMe, assertWinkfoldStyleAllowed } from '~/services/user.service'
 import { errorResponse, parseBody, requireUser } from './-helpers'
 
 /**
@@ -34,6 +34,8 @@ export const Route = createFileRoute('/api/me')({
         const body = await parseBody(request, patchMeSchema)
         if ('response' in body) return body.response
         try {
+          // Winkfold style is admin-only: reject early with 403.
+          assertWinkfoldStyleAllowed(auth.user, body.data)
           const user = await updateMe(auth.user, body.data)
           return Response.json({ user })
         } catch (err) {
