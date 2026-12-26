@@ -242,14 +242,46 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
     [preset, app.id],
   )
 
+  const bannerRef = useRef<HTMLDivElement>(null)
+
+  // Cursor spotlight + micro-parallax driven purely by CSS custom
+  // properties on the banner element — no React state, so mousemove
+  // never triggers a re-render.
+  const handleBannerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = bannerRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const mx = e.clientX - rect.left
+    const my = e.clientY - rect.top
+    el.style.setProperty('--mx', `${mx}px`)
+    el.style.setProperty('--my', `${my}px`)
+    el.style.setProperty('--px', `${((mx / rect.width) - 0.5) * 8}px`)
+    el.style.setProperty('--py', `${((my / rect.height) - 0.5) * 8}px`)
+  }
+
+  const handleBannerMouseLeave = () => {
+    const el = bannerRef.current
+    if (!el) return
+    el.style.setProperty('--mx', '50%')
+    el.style.setProperty('--my', '50%')
+    el.style.setProperty('--px', '0px')
+    el.style.setProperty('--py', '0px')
+  }
+
   return (
-    <div className="relative h-[240px] overflow-hidden rounded-2xl">
+    <div
+      ref={bannerRef}
+      onMouseMove={handleBannerMouseMove}
+      onMouseLeave={handleBannerMouseLeave}
+      className="group relative h-[240px] overflow-hidden rounded-2xl"
+    >
       {/* Sky gradient for the active preset. */}
       <div className="absolute inset-0" style={{ background: presetMeta.sky }} />
-      {/* Colored ASCII aurora. */}
+      {/* Colored ASCII art with a subtle micro-parallax shift. */}
       <pre
         aria-hidden
-        className="absolute inset-0 m-0 select-none overflow-hidden font-mono text-[10px] leading-[10px]"
+        className="absolute inset-0 m-0 select-none overflow-hidden font-mono text-[10px] leading-[10px] transition-transform duration-300 ease-out"
+        style={{ transform: 'translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02)' }}
       >
         {art.map((runs, y) => (
           <Fragment key={y}>
@@ -265,6 +297,15 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
           </Fragment>
         ))}
       </pre>
+      {/* Cursor spotlight — CSS vars only, fades in on hover. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+        style={{
+          background:
+            'radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.11), transparent 70%)',
+        }}
+      />
       {/* Bottom-left scrim so the foreground pops. */}
       <div
         className="absolute inset-0"
