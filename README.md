@@ -1,6 +1,6 @@
-# Klui Auth
+# Klui
 
-Central OIDC identity provider for the Klui ecosystem (`auth.klui.fr`).
+Central hub, live data widget hub, and OIDC identity provider for the Klui ecosystem (`app.klui.fr`).
 
 Built with TanStack Start, Better Auth, and `@better-auth/oauth-provider`.
 

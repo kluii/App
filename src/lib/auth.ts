@@ -192,7 +192,7 @@ function avatarUrlForUserId(userId: string): string {
 // ---------------------------------------------------------------------------
 
 export const auth = betterAuth({
-  appName: 'Klui Auth',
+  appName: 'Klui',
   baseURL: BETTER_AUTH_URL,
   secret: BETTER_AUTH_SECRET,
 
@@ -263,11 +263,6 @@ export const auth = betterAuth({
         required: true,
         defaultValue: 'user',
         input: false,
-      },
-      winkfoldStyle: {
-        type: 'string',
-        required: false,
-        input: true,
       },
     },
   },

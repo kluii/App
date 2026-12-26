@@ -1,396 +1,639 @@
 /**
- * Page profil — modifier le nom d’affichage, prévisualiser et personnaliser
- * l’avatar Winkfold ou téléverser une photo, voir les comptes OAuth liés,
- * les sessions actives, et se déconnecter.
+ * Page d’accueil — Klui Hub.
+ *
+ * Lanceur d’applications Klui et palette de commandes (Cmd+K).
+ * Redirige vers /login si non authentifié.
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Upload, Camera, Shield, Link2 } from 'lucide-react'
-import { Navbar } from '~/components/Navbar'
-import { Avatar, useWinkfoldStyle } from '~/components/Avatar'
-import { useToast } from '~/components/Toast'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Search,
+  LogOut,
+  Shield,
+  User,
+  CheckSquare,
+  Kanban,
+  Command,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+} from 'lucide-react'
+import { KluiLogo } from '~/components/KluiLogo'
+import { Avatar } from '~/components/Avatar'
+import { AsciiCanvas } from '~/components/AsciiCanvas'
 import { authClient } from '~/lib/auth-client'
-import {
-  getMe,
-  updateMe,
-  uploadAvatar,
-  removeAvatar,
-  getConfig,
-} from '~/lib/api-client'
-import {
-  WINKFOLD_STYLES,
-  parseWinkfoldStyle,
-  type WinkfoldStyle,
-} from '~/lib/avatar'
+import { getMe, getHubApps, getHubWidgets } from '~/lib/api-client'
+import { getRandomGreeting, GREETING_COUNT } from '~/lib/greetings'
+import { ASCII_PRESETS, generateAsciiArt, type AsciiPresetId } from '~/lib/ascii-art'
+import type { HubAppDTO, UserDTO } from '~/types/auth'
 
 export const Route = createFileRoute('/')({
-  component: ProfilePage,
+  component: HubPage,
 })
 
-/** Resize an image file to a 256x256 square cover crop via canvas. */
-function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const canvas = document.createElement('canvas')
-      canvas.width = size
-      canvas.height = size
-      const ctx = canvas.getContext('2d')
-      if (!ctx) {
-        reject(new Error('Canvas non supporté'))
-        return
-      }
-      const scale = Math.max(size / img.width, size / img.height)
-      const w = img.width * scale
-      const h = img.height * scale
-      const x = (size - w) / 2
-      const y = (size - h) / 2
-      ctx.drawImage(img, x, y, w, h)
-      let dataUrl = canvas.toDataURL('image/webp', 0.85)
-      if (!dataUrl.startsWith('data:image/webp')) {
-        dataUrl = canvas.toDataURL('image/png')
-      }
-      resolve(dataUrl)
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('Échec du chargement de l’image'))
-    }
-    img.src = url
-  })
+// ---------------------------------------------------------------------------
+// Icons for app launcher
+// ---------------------------------------------------------------------------
+
+const APP_ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
+  'check-square': CheckSquare,
+  kanban: Kanban,
 }
 
-const STYLE_LABELS_FR: Record<WinkfoldStyle, string> = {
-  all: 'Tous',
-  doodles: 'Gribouillis',
-  blocks: 'Blocs',
-  profiles: 'Profils',
-  bloom: 'Floraison',
-  stamps: 'Tampons',
-  pixels: 'Pixels',
-  blots: 'Taches',
+function getAppIcon(icon: string): React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> {
+  return APP_ICONS[icon] ?? CheckSquare
 }
 
-function ProfilePage() {
+function AppIcon({ icon, size = 24 }: { icon: string; size?: number }) {
+  const Icon = getAppIcon(icon)
+  return <Icon size={size} strokeWidth={1.5} />
+}
+
+// ---------------------------------------------------------------------------
+// Command palette
+// ---------------------------------------------------------------------------
+
+interface PaletteItem {
+  id: string
+  label: string
+  hint?: string
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>
+  action: () => void
+}
+
+function CommandPalette({
+  open,
+  onClose,
+  apps,
+  isAdmin,
+  onSignOut,
+}: {
+  open: boolean
+  onClose: () => void
+  apps: HubAppDTO[]
+  isAdmin: boolean
+  onSignOut: () => void
+}) {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const { toast } = useToast()
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  const { data: session, isPending: sessionPending } =
-    authClient.useSession()
+  const items: PaletteItem[] = [
+    ...apps.map((app) => ({
+      id: `app-${app.id}`,
+      label: app.name,
+      hint: app.description,
+      icon: getAppIcon(app.icon),
+      action: () => {
+        window.location.href = app.url
+        onClose()
+      },
+    })),
+    {
+      id: 'account',
+      label: 'Mon compte',
+      icon: User,
+      action: () => {
+        navigate({ to: '/account' })
+        onClose()
+      },
+    },
+    ...(isAdmin
+      ? [
+          {
+            id: 'admin',
+            label: 'Clients OIDC',
+            icon: Shield,
+            action: () => {
+              navigate({ to: '/admin/clients' })
+              onClose()
+            },
+          } satisfies PaletteItem,
+        ]
+      : []),
+    {
+      id: 'signout',
+      label: 'Se déconnecter',
+      icon: LogOut,
+      action: () => {
+        onSignOut()
+        onClose()
+      },
+    },
+  ]
 
-  const { data: me } = useQuery({
+  const filtered = query
+    ? items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(query.toLowerCase()) ||
+          item.hint?.toLowerCase().includes(query.toLowerCase()),
+      )
+    : items
+
+  useEffect(() => {
+    if (open) {
+      setQuery('')
+      setSelected(0)
+      inputRef.current?.focus()
+    }
+  }, [open])
+
+  useEffect(() => {
+    setSelected(0)
+  }, [query])
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose()
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setSelected((s) => Math.min(s + 1, filtered.length - 1))
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSelected((s) => Math.max(s - 1, 0))
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        filtered[selected]?.action()
+      }
+    },
+    [filtered, selected, onClose],
+  )
+
+  if (!open) return null
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/40" />
+      <div
+        className="relative w-full max-w-md overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="flex items-center gap-3 border-b border-[var(--color-border)] px-4 transition-colors focus-within:border-[var(--color-border-strong)]">
+          <Search size={16} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher une application"
+            className="cmd-palette-input h-12 flex-1 border-0 bg-transparent text-sm text-[var(--color-fg)] shadow-none ring-0 outline-none placeholder:text-[var(--color-muted)] focus:outline-none focus-visible:outline-none"
+          />
+          <kbd className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] text-[var(--color-muted)]">
+            esc
+          </kbd>
+        </div>
+        <div className="max-h-64 overflow-y-auto p-2">
+          {filtered.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">
+              Aucun résultat
+            </p>
+          ) : (
+            filtered.map((item, i) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => item.action()}
+                onMouseEnter={() => setSelected(i)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                  i === selected
+                    ? 'bg-[var(--color-surface-raised)] text-[var(--color-fg)]'
+                    : 'text-[var(--color-fg-muted)]'
+                }`}
+              >
+                <item.icon size={16} strokeWidth={1.5} className="shrink-0" />
+                <span className="flex-1">{item.label}</span>
+                {item.hint && (
+                  <span className="text-xs text-[var(--color-muted)]">{item.hint}</span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Featured app banner
+// ---------------------------------------------------------------------------
+
+/** Stable art seed per app, so each featured app gets its own sky. */
+const BANNER_SEEDS: Record<string, number> = { todo: 11, board: 29 }
+
+/** Banner preset per app; prism is the fallback for future apps. */
+const BANNER_PRESETS: Record<string, AsciiPresetId> = { board: 'aurora', todo: 'nebula' }
+
+function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
+  const [index, setIndex] = useState(0)
+  const app = apps[Math.min(index, apps.length - 1)]
+  const preset = BANNER_PRESETS[app.id] ?? 'prism'
+  const presetMeta = ASCII_PRESETS.find((p) => p.id === preset) ?? ASCII_PRESETS[0]
+  const art = useMemo(
+    () => generateAsciiArt(preset, 220, 24, BANNER_SEEDS[app.id] ?? 7),
+    [preset, app.id],
+  )
+
+  return (
+    <div className="relative h-[240px] overflow-hidden rounded-2xl">
+      {/* Sky gradient for the active preset. */}
+      <div className="absolute inset-0" style={{ background: presetMeta.sky }} />
+      {/* Colored ASCII art with character-level hover interaction. */}
+      <AsciiCanvas art={art} />
+      {/* Bottom-left scrim so the foreground pops. */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(to top, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0.2) 45%, transparent 75%), linear-gradient(to right, rgb(0 0 0 / 0.35) 0%, transparent 55%)',
+        }}
+      />
+      {/* Foreground. */}
+      <div className="absolute inset-0 flex items-end p-5">
+        <div className="flex w-full items-end justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-white backdrop-blur-sm">
+              <AppIcon icon={app.icon} size={22} />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-base font-semibold text-white">{app.name}</p>
+              <p className="truncate text-xs text-white/85">{app.description}</p>
+            </div>
+          </div>
+          <a
+            href={app.url}
+            className="shrink-0 rounded-full bg-white px-4 py-1.5 text-sm font-medium text-neutral-900 transition-transform hover:-translate-y-0.5"
+          >
+            Ouvrir
+          </a>
+        </div>
+      </div>
+      {/* Previous / next app arrows — vertically centered, clear of the
+         bottom-left title and bottom-right Ouvrir button. */}
+      {apps.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setIndex((i) => (i - 1 + apps.length) % apps.length)}
+            aria-label="Application précédente"
+            className="absolute left-3 top-1/2 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-2 text-white/55 transition-colors hover:text-white"
+          >
+            <ChevronLeft size={16} strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIndex((i) => (i + 1) % apps.length)}
+            aria-label="Application suivante"
+            className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-2 text-white/55 transition-colors hover:text-white"
+          >
+            <ChevronRight size={16} strokeWidth={1.5} />
+          </button>
+        </>
+      )}
+      {/* Pagination dots. */}
+      {apps.length > 1 && (
+        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
+          {apps.map((a, i) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`Afficher ${a.name}`}
+              aria-current={i === index}
+              className={`h-1.5 rounded-full transition-[width,background-color] ${
+                i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Compact app list
+// ---------------------------------------------------------------------------
+
+function AppRow({ app }: { app: HubAppDTO }) {
+  return (
+    <a
+      href={app.url}
+      className="flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-overlay)]"
+    >
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg)]">
+        <AppIcon icon={app.icon} size={20} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-[var(--color-fg)]">{app.name}</p>
+        <p className="truncate text-xs text-[var(--color-muted)]">{app.description}</p>
+      </div>
+      <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
+    </a>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// User menu (avatar dropdown)
+// ---------------------------------------------------------------------------
+
+function UserMenu({
+  user,
+  isAdmin,
+  onSignOut,
+}: {
+  user: UserDTO
+  isAdmin: boolean
+  onSignOut: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Close on outside click or Escape.
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const itemClass =
+    'flex items-center gap-2.5 px-4 py-2 text-sm text-[var(--color-fg-muted)] transition-colors hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)]'
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Mon compte"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center rounded-full transition-opacity hover:opacity-80"
+      >
+        <Avatar userId={user.id} name={user.name} size={28} />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)] py-1.5 shadow-xl"
+        >
+          <div className="mb-1 border-b border-[var(--color-border)] px-4 py-2.5">
+            <p className="truncate text-sm font-medium text-[var(--color-fg)]">{user.name}</p>
+            <p className="truncate text-xs text-[var(--color-muted)]">{user.email}</p>
+          </div>
+          <Link to="/account" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+            <User size={15} strokeWidth={1.5} />
+            Mon compte
+          </Link>
+          {isAdmin && (
+            <Link
+              to="/admin/clients"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <Shield size={15} strokeWidth={1.5} />
+              Administration
+            </Link>
+          )}
+          <div className="my-1 border-t border-[var(--color-border)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onSignOut()
+            }}
+            className={`w-full ${itemClass}`}
+          >
+            <LogOut size={15} strokeWidth={1.5} />
+            Se déconnecter
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Local browser time as HHhMM (e.g. 01h30). */
+function formatClock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+// ---------------------------------------------------------------------------
+// Hub page
+// ---------------------------------------------------------------------------
+
+function HubPage() {
+  const navigate = useNavigate()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  // Picked once on mount so the greeting never flickers on re-renders.
+  const [greetingIdx] = useState(() => Math.floor(Math.random() * GREETING_COUNT))
+
+  const { data: session, isPending: sessionPending } = authClient.useSession()
+
+  const { data: me, error: meError } = useQuery({
     queryKey: ['me'],
     queryFn: getMe,
     enabled: !!session,
     retry: false,
   })
 
-  const { data: config } = useQuery({
-    queryKey: ['config'],
-    queryFn: getConfig,
-    staleTime: 10_000,
+  const { data: appsData } = useQuery({
+    queryKey: ['hub-apps'],
+    queryFn: getHubApps,
+    staleTime: 30_000,
   })
 
-  const [name, setName] = useState('')
-  const [nameLoaded, setNameLoaded] = useState(false)
-  const [winkfoldStyle, setWinkfoldStyle] = useState<WinkfoldStyle | ''>('')
-  const [styleLoaded, setStyleLoaded] = useState(false)
+  const apps = appsData?.apps ?? []
 
-  // Initialize form state from loaded data.
-  if (me && !nameLoaded) {
-    setName(me.user.name)
-    setNameLoaded(true)
-  }
-  if (me && !styleLoaded) {
-    setWinkfoldStyle(
-      (me.user.winkfoldStyle as WinkfoldStyle | null) ?? '',
-    )
-    setStyleLoaded(true)
-  }
+  // Local browser clock, refreshed every 30s.
+  const [time, setTime] = useState(() => formatClock(new Date()))
+  useEffect(() => {
+    const id = setInterval(() => setTime(formatClock(new Date())), 30_000)
+    return () => clearInterval(id)
+  }, [])
 
-  const updateMutation = useMutation({
-    mutationFn: updateMe,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['me'] })
-      toast('Profil mis à jour', 'success')
-    },
-    onError: (err) => {
-      toast(err instanceof Error ? err.message : 'Erreur', 'error')
-    },
+  // Light widget query — only when Klui Todo is configured — for the
+  // today's-task count in the hero subtitle.
+  const hasTodo = apps.some((a) => a.id === 'todo')
+  const { data: widgets } = useQuery({
+    queryKey: ['hub-widgets'],
+    queryFn: getHubWidgets,
+    enabled: !!session && hasTodo,
+    staleTime: 60_000,
+    retry: false,
   })
 
-  const avatarMutation = useMutation({
-    mutationFn: uploadAvatar,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['me'] })
-      toast('Photo de profil mise à jour', 'success')
-    },
-    onError: (err) => {
-      toast(err instanceof Error ? err.message : 'Erreur', 'error')
-    },
-  })
+  const todoWidget = widgets?.todo
+  const todayCount =
+    todoWidget && todoWidget.status === 'ok'
+      ? (todoWidget.data as { todayCount?: number } | undefined)?.todayCount
+      : undefined
+  const subtitle =
+    todayCount === undefined
+      ? `Il est ${time}.`
+      : todayCount === 0
+        ? `Il est ${time}, aucune tâche prévue pour aujourd’hui.`
+        : todayCount === 1
+          ? `Il est ${time} et vous avez 1 tâche pour aujourd’hui.`
+          : `Il est ${time} et vous avez ${todayCount} tâches pour aujourd’hui.`
 
-  const removeAvatarMutation = useMutation({
-    mutationFn: removeAvatar,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['me'] })
-      toast('Photo de profil réinitialisée', 'success')
-    },
-    onError: (err) => {
-      toast(err instanceof Error ? err.message : 'Erreur', 'error')
-    },
-  })
-
-  // Redirect to login when unauthenticated — inside useEffect, not render.
+  // Redirect to login when unauthenticated.
   useEffect(() => {
     if (!sessionPending && !session) {
       navigate({ to: '/login' })
     }
   }, [sessionPending, session, navigate])
 
-  if (sessionPending || !session || !me) {
+  // Global Cmd+K / Ctrl+K handler.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const handleSignOut = async () => {
+    await authClient.signOut()
+    navigate({ to: '/login' })
+  }
+
+  if (sessionPending || !session) {
     return (
       <div className="min-h-screen bg-[var(--color-bg)]">
-        <Navbar user={null} />
-        <main className="mx-auto max-w-5xl px-4 py-8">
+        <main className="mx-auto max-w-5xl px-6 py-8">
           <p className="text-sm text-[var(--color-muted)]">Chargement…</p>
         </main>
       </div>
     )
   }
 
+  if (meError || !me) {
+    return (
+      <div className="min-h-screen bg-[var(--color-bg)]">
+        <main className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-6 py-16 text-center">
+          <AlertCircle size={24} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+          <p className="text-sm text-[var(--color-fg-muted)]">
+            Impossible de charger votre profil
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="text-xs font-medium text-[var(--color-fg)] underline underline-offset-4 hover:opacity-80"
+          >
+            Se déconnecter
+          </button>
+        </main>
+      </div>
+    )
+  }
+
   const user = me.user
-
-  const handleSaveName = () => {
-    updateMutation.mutate({ name })
-  }
-
-  const handleSaveStyle = (style: WinkfoldStyle | '') => {
-    setWinkfoldStyle(style)
-    updateMutation.mutate({
-      winkfoldStyle: style === '' ? null : style,
-    })
-  }
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      const dataUrl = await resizeImageToDataUrl(file)
-      avatarMutation.mutate(dataUrl)
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Erreur', 'error')
-    }
-    e.target.value = ''
-  }
-
-  const inputClass =
-    'w-full rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm text-[var(--color-fg)] placeholder:text-[var(--color-muted)] outline-none focus:border-[var(--color-fg-muted)] transition-colors'
+  const isAdmin = user.role === 'admin'
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
-      <Navbar user={user} />
-      <main className="mx-auto max-w-5xl px-4 py-8 space-y-6">
-        <h1 className="text-lg font-semibold text-[var(--color-fg)]">
-          Profil et compte
-        </h1>
+      {/* Top navigation */}
+      <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg)]/80 backdrop-blur-sm">
+        <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-6">
+          <Link to="/" className="flex items-center" aria-label="Klui Hub">
+            <KluiLogo height={22} showSuffix={false} />
+          </Link>
 
-        {/* Profile card */}
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 space-y-6">
-          <div className="flex items-start gap-6">
-            <div className="flex flex-col items-center gap-3">
-              <Avatar userId={user.id} name={user.name} size={80} />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
-                >
-                  <Upload size={14} strokeWidth={1.5} />
-                  Téléverser
-                </button>
-                {user.image && (
-                  <button
-                    type="button"
-                    onClick={() => removeAvatarMutation.mutate()}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] hover:text-[var(--color-fg)] transition-colors"
-                  >
-                    <Camera size={14} strokeWidth={1.5} />
-                    Réinitialiser
-                  </button>
-                )}
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-            </div>
+          <UserMenu user={user} isAdmin={isAdmin} onSignOut={handleSignOut} />
+        </div>
+      </header>
 
-            <div className="flex-1 space-y-4">
-              <div>
-                <label
-                  htmlFor="display-name"
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-fg)]"
-                >
-                  Nom d’affichage
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="display-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={inputClass}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveName}
-                    disabled={
-                      updateMutation.isPending || name === user.name
-                    }
-                    className="shrink-0 rounded-lg bg-[var(--color-fg)] px-4 py-2.5 text-sm font-medium text-[var(--color-bg)] hover:opacity-90 disabled:opacity-50 transition-opacity"
-                  >
-                    Enregistrer
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-sm font-medium text-[var(--color-fg)]">
-                  E-mail
-                </p>
-                <p className="text-sm text-[var(--color-fg-muted)]">
-                  {user.email}
-                </p>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-sm font-medium text-[var(--color-fg)]">
-                  Rôle
-                </p>
-                <span className="inline-flex items-center rounded-full border border-[var(--color-border-strong)] px-3 py-1 text-xs font-medium text-[var(--color-fg-muted)]">
-                  {user.role === 'admin' ? 'Administrateur' : 'Utilisateur'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Winkfold style picker */}
+      <main className="mx-auto max-w-5xl px-6 pb-16">
+        {/* Hero */}
+        <section className="mb-14 flex flex-col gap-4 pt-10 sm:mb-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="mb-2 text-sm font-medium text-[var(--color-fg)]">
-              Style d’avatar Winkfold
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => handleSaveStyle('')}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  winkfoldStyle === ''
-                    ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
-                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)]'
-                }`}
-              >
-                Par défaut ({STYLE_LABELS_FR[parseWinkfoldStyle(config?.winkfoldStyle)]})
-              </button>
-              {WINKFOLD_STYLES.filter((s) => s !== 'all').map((style) => (
-                <button
-                  key={style}
-                  type="button"
-                  onClick={() => handleSaveStyle(style)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    winkfoldStyle === style
-                      ? 'border-[var(--color-fg)] bg-[var(--color-fg)] text-[var(--color-bg)]'
-                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg-muted)] hover:border-[var(--color-border-strong)]'
-                  }`}
-                >
-                  {STYLE_LABELS_FR[style]}
-                </button>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
+              {getRandomGreeting(user.name, greetingIdx)}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--color-muted)]">{subtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex h-9 shrink-0 items-center gap-2 self-start rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] pl-3.5 pr-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg-muted)] sm:self-auto"
+          >
+            <Search size={14} strokeWidth={1.5} />
+            <span>Rechercher</span>
+            <kbd className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-fg-muted)]">
+              ⌘ K
+            </kbd>
+          </button>
+        </section>
+
+        {apps.length > 0 ? (
+          <>
+            <FeaturedBanner apps={apps} />
+            <div className="mt-7 grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
+              {apps.map((app) => (
+                <AppRow key={app.id} app={app} />
               ))}
+              <a
+                href="https://github.com/kluii"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-overlay)]"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-fg)]">
+                  <Sparkles size={20} strokeWidth={1.5} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[var(--color-fg)]">À venir</p>
+                  <p className="truncate text-xs text-[var(--color-muted)]">Restez branchés</p>
+                </div>
+                <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-[var(--color-muted)]" />
+              </a>
             </div>
-          </div>
-        </section>
-
-        {/* Linked accounts */}
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-          <h2 className="mb-4 text-sm font-semibold text-[var(--color-fg)]">
-            Comptes liés
-          </h2>
-          <div className="space-y-2">
-            {config?.githubEnabled && (
-              <div className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" className="text-[var(--color-fg-muted)]" aria-hidden="true">
-                    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                  </svg>
-                  <span className="text-sm text-[var(--color-fg)]">GitHub</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    authClient.linkSocial({ provider: 'github' })
-                  }
-                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] transition-colors"
-                >
-                  <Link2 size={14} strokeWidth={1.5} />
-                  Lier
-                </button>
-              </div>
-            )}
-            {config?.discordEnabled && (
-              <div className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <Link2 size={18} strokeWidth={1.5} className="text-[var(--color-fg-muted)]" />
-                  <span className="text-sm text-[var(--color-fg)]">Discord</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    authClient.linkSocial({ provider: 'discord' })
-                  }
-                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] transition-colors"
-                >
-                  <Link2 size={14} strokeWidth={1.5} />
-                  Lier
-                </button>
-              </div>
-            )}
-            {!config?.githubEnabled && !config?.discordEnabled && (
-              <p className="text-sm text-[var(--color-muted)]">
-                Aucun fournisseur OAuth configuré sur cette instance.
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* Admin link */}
-        {user.role === 'admin' && (
-          <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-            <h2 className="mb-2 text-sm font-semibold text-[var(--color-fg)]">
-              Administration
-            </h2>
-            <p className="mb-4 text-sm text-[var(--color-fg-muted)]">
-              Gérez les applications autorisées à utiliser Klui Auth comme
-              fournisseur d’identité.
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <Command size={24} strokeWidth={1.5} className="text-[var(--color-muted)]" />
+            <p className="text-sm text-[var(--color-fg-muted)]">
+              Aucune application Klui configurée
             </p>
-            <Link
-              to="/admin/clients"
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-fg)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-raised)] transition-colors"
-            >
-              <Shield size={16} strokeWidth={1.5} />
-              Gérer les clients OIDC
-            </Link>
-          </section>
+            <p className="text-xs text-[var(--color-muted)]">
+              Définissez KLUI_TODO_URL ou KLUI_BOARD_URL pour les voir apparaître ici
+            </p>
+          </div>
         )}
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        apps={apps}
+        isAdmin={isAdmin}
+        onSignOut={handleSignOut}
+      />
     </div>
   )
 }

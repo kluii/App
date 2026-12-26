@@ -1,28 +1,16 @@
 /**
  * Avatar component — renders the user's avatar from the stable public
- * endpoint `/api/avatar/$userId`. Falls back to initials on error.
+ * endpoint `/api/avatar/$userId` (custom upload or generated identicon).
+ * Falls back to initials on error.
  */
 
 import { useState, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { getConfig } from '~/lib/api-client'
-import type { WinkfoldStyle } from '~/lib/avatar'
 
 interface AvatarProps {
   userId: string
   name: string
   size?: number
   className?: string
-}
-
-/** Hook to get the active Winkfold style from server config. */
-export function useWinkfoldStyle(): WinkfoldStyle {
-  const { data } = useQuery({
-    queryKey: ['config'],
-    queryFn: getConfig,
-    staleTime: Infinity,
-  })
-  return (data?.winkfoldStyle as WinkfoldStyle) ?? 'stamps'
 }
 
 export function Avatar({

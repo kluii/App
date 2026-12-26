@@ -1,8 +1,10 @@
 /**
- * Client-side API helpers for Klui Auth.
+ * Client-side API helpers for Klui.
  */
 
 import type {
+  HubAppDTO,
+  HubWidgetsDTO,
   OidcClientDTO,
   OidcClientCreatedDTO,
   PublicConfigDTO,
@@ -38,7 +40,6 @@ export function getMe(): Promise<{ user: UserDTO }> {
 
 export function updateMe(input: {
   name?: string
-  winkfoldStyle?: string | null
 }): Promise<{ user: UserDTO }> {
   return fetchJson<{ user: UserDTO }>('/api/me', {
     method: 'PATCH',
@@ -107,4 +108,16 @@ export function deleteClient(
     `/api/admin/clients/${encodeURIComponent(clientId)}`,
     { method: 'DELETE' },
   )
+}
+
+// ---------------------------------------------------------------------------
+// Klui Hub
+// ---------------------------------------------------------------------------
+
+export function getHubApps(): Promise<{ apps: HubAppDTO[] }> {
+  return fetchJson<{ apps: HubAppDTO[] }>('/api/hub/apps')
+}
+
+export function getHubWidgets(): Promise<HubWidgetsDTO> {
+  return fetchJson<HubWidgetsDTO>('/api/hub/widgets')
 }

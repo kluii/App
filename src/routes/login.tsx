@@ -125,7 +125,7 @@ function LoginPage() {
             <KluiLogo height={40} showSuffix={false} />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)]">
-            Klui Auth
+            Klui
           </h1>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
             Connectez-vous à votre compte

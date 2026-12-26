@@ -18,12 +18,12 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Klui Auth' },
+      { title: 'Klui' },
       {
         name: 'description',
-        content: 'Fournisseur d’identité central pour l’écosystème Klui.',
+        content: 'Hub central pour l’écosystème Klui.',
       },
-      { property: 'og:title', content: 'Klui Auth' },
+      { property: 'og:title', content: 'Klui' },
       { property: 'og:type', content: 'website' },
     ],
     links: [

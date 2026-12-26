@@ -24,14 +24,13 @@ export async function getMe(user: ResolvedUser): Promise<UserDTO> {
     email: row.email,
     role: row.role,
     image: row.image,
-    winkfoldStyle: row.winkfoldStyle,
     createdAt: row.createdAt.toISOString(),
   }
 }
 
 export async function updateMe(
   user: ResolvedUser,
-  input: { name?: string; winkfoldStyle?: string | null },
+  input: { name?: string },
 ): Promise<UserDTO> {
   const updates: Partial<typeof userTable.$inferInsert> = {
     updatedAt: new Date(),
@@ -41,10 +40,6 @@ export async function updateMe(
     const name = input.name.trim()
     if (!name) throw badRequest('Name cannot be empty')
     updates.name = name
-  }
-
-  if (input.winkfoldStyle !== undefined) {
-    updates.winkfoldStyle = input.winkfoldStyle
   }
 
   await db.update(userTable).set(updates).where(eq(userTable.id, user.id))

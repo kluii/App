@@ -76,6 +76,13 @@ body {
   border-radius: 4px;
 }
 
+/* Command palette input stays seamless: the modal row carries the focus
+   indication via focus-within, so the global ring must not box the input. */
+.cmd-palette-input:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+
 /* ---------------------------------------------------------------------------
  * Ultra-discreet minimal scrollbars: 6px, transparent track, subtle thumb.
  * ------------------------------------------------------------------------- */

@@ -2,15 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { user as userTable } from '~/db/schema'
-import { buildAvatarUrl, parseWinkfoldStyle } from '~/lib/avatar'
+import { generateAvatarSvg } from '~/lib/avatar'
 
 /**
  * `GET /api/avatar/$userId` — stable public avatar URL.
  *
  * Serves the user's custom uploaded avatar (data URL decoded to bytes)
- * when present, otherwise proxies the deterministic Winkfold SVG avatar.
- * Sets `Cache-Control: public, max-age=60, stale-while-revalidate=300`.
- * Returns 404 when the user does not exist.
+ * when present, otherwise a deterministic locally-generated SVG
+ * identicon (minidenticons, seeded by the user id). No external service
+ * is involved. Sets `Cache-Control: public, max-age=60,
+ * stale-while-revalidate=300`. Returns 404 when the user does not exist.
  *
  * Security headers on all responses:
  * - `X-Content-Type-Options: nosniff` — prevent MIME sniffing
@@ -40,9 +41,7 @@ export const Route = createFileRoute('/api/avatar/$userId')({
         const rows = await db
           .select({
             id: userTable.id,
-            email: userTable.email,
             image: userTable.image,
-            winkfoldStyle: userTable.winkfoldStyle,
           })
           .from(userTable)
           .where(eq(userTable.id, userId))
@@ -82,42 +81,21 @@ export const Route = createFileRoute('/api/avatar/$userId')({
                   },
                 })
               } catch {
-                // Fall through to Winkfold on decode failure.
+                // Fall through to the generated identicon on decode failure.
               }
             }
           }
         }
 
-        // Winkfold generated avatar — proxy the external SVG.
-        const style = parseWinkfoldStyle(
-          user.winkfoldStyle ?? process.env.WINKFOLD_STYLE,
-        )
-        const winkfoldUrl = buildAvatarUrl(user.id, style)
-
-        try {
-          const upstream = await fetch(winkfoldUrl, {
-            signal: AbortSignal.timeout(5000),
-          })
-          if (!upstream.ok) {
-            return new Response('Avatar upstream error', {
-              status: 502,
-              headers: SECURITY_HEADERS,
-            })
-          }
-          const svg = await upstream.text()
-          return new Response(svg, {
-            headers: {
-              'Content-Type': 'image/svg+xml',
-              ...cacheHeaders,
-              ...SVG_SECURITY_HEADERS,
-            },
-          })
-        } catch {
-          return new Response('Avatar upstream unreachable', {
-            status: 502,
-            headers: SECURITY_HEADERS,
-          })
-        }
+        // Generated identicon — deterministic local SVG, no upstream call.
+        const svg = generateAvatarSvg(user.id)
+        return new Response(svg, {
+          headers: {
+            'Content-Type': 'image/svg+xml',
+            ...cacheHeaders,
+            ...SVG_SECURITY_HEADERS,
+          },
+        })
       },
     },
   },

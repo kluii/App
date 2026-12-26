@@ -1,5 +1,5 @@
 /**
- * Password policy for Klui Auth.
+ * Password policy for Klui.
  *
  * Requirements:
  * - Minimum 10 characters
