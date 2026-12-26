@@ -228,10 +228,13 @@ function CommandPalette({
 /** Stable art seed per app, so each featured app gets its own sky. */
 const BANNER_SEEDS: Record<string, number> = { todo: 11, board: 29 }
 
+/** Banner preset per app; prism is the fallback for future apps. */
+const BANNER_PRESETS: Record<string, AsciiPresetId> = { board: 'aurora', todo: 'nebula' }
+
 function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
   const [index, setIndex] = useState(0)
-  const [preset, setPreset] = useState<AsciiPresetId>('aurora')
   const app = apps[Math.min(index, apps.length - 1)]
+  const preset = BANNER_PRESETS[app.id] ?? 'prism'
   const presetMeta = ASCII_PRESETS.find((p) => p.id === preset) ?? ASCII_PRESETS[0]
   const art = useMemo(
     () => generateAsciiArt(preset, 220, 24, BANNER_SEEDS[app.id] ?? 7),
@@ -289,22 +292,6 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
           </a>
         </div>
       </div>
-      {/* Preset switcher. */}
-      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/30 p-0.5 backdrop-blur-sm">
-        {ASCII_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setPreset(p.id)}
-            aria-pressed={preset === p.id}
-            className={`rounded-full px-2.5 py-1 text-[10px] font-medium transition-colors ${
-              preset === p.id ? 'bg-white text-neutral-900' : 'text-white/70 hover:text-white'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
       {/* Previous / next app arrows — vertically centered, clear of the
          bottom-left title and bottom-right Ouvrir button. */}
       {apps.length > 1 && (
@@ -313,7 +300,7 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
             type="button"
             onClick={() => setIndex((i) => (i - 1 + apps.length) % apps.length)}
             aria-label="Application précédente"
-            className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/50"
+            className="absolute left-3 top-1/2 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-2 text-white/55 transition-colors hover:text-white"
           >
             <ChevronLeft size={16} strokeWidth={1.5} />
           </button>
@@ -321,7 +308,7 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
             type="button"
             onClick={() => setIndex((i) => (i + 1) % apps.length)}
             aria-label="Application suivante"
-            className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/50"
+            className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-2 text-white/55 transition-colors hover:text-white"
           >
             <ChevronRight size={16} strokeWidth={1.5} />
           </button>
