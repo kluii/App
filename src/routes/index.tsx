@@ -183,7 +183,7 @@ function CommandPalette({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher…"
+            placeholder="Rechercher une application"
             className="cmd-palette-input h-12 flex-1 border-0 bg-transparent text-sm text-[var(--color-fg)] shadow-none ring-0 outline-none placeholder:text-[var(--color-muted)] focus:outline-none focus-visible:outline-none"
           />
           <kbd className="rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] text-[var(--color-muted)]">
@@ -627,7 +627,7 @@ function HubPage() {
 
       <main className="mx-auto max-w-5xl px-6 pb-16">
         {/* Hero */}
-        <section className="mb-20 flex flex-col gap-4 pt-10 sm:mb-24 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mb-14 flex flex-col gap-4 pt-10 sm:mb-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
               {getRandomGreeting(user.name, greetingIdx)}
@@ -640,7 +640,7 @@ function HubPage() {
             className="flex h-9 shrink-0 items-center gap-2 self-start rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] pl-3.5 pr-2 text-sm text-[var(--color-muted)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-fg-muted)] sm:self-auto"
           >
             <Search size={14} strokeWidth={1.5} />
-            <span>Rechercher…</span>
+            <span>Rechercher</span>
             <kbd className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-fg-muted)]">
               ⌘ K
             </kbd>
