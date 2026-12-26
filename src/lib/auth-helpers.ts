@@ -20,8 +20,6 @@ export async function resolveRequestUser(
       email: session.user.email,
       role: (session.user.role as 'admin' | 'user') ?? 'user',
       image: (session.user.image as string | null) ?? null,
-      winkfoldStyle:
-        (session.user.winkfoldStyle as string | null | undefined) ?? null,
     }
   }
 
