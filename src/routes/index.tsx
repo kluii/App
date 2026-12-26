@@ -17,6 +17,7 @@ import {
   Kanban,
   Command,
   AlertCircle,
+  ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
 import { KluiLogo } from '~/components/KluiLogo'
@@ -304,6 +305,28 @@ function FeaturedBanner({ apps }: { apps: HubAppDTO[] }) {
           </button>
         ))}
       </div>
+      {/* Previous / next app arrows — vertically centered, clear of the
+         bottom-left title and bottom-right Ouvrir button. */}
+      {apps.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setIndex((i) => (i - 1 + apps.length) % apps.length)}
+            aria-label="Application précédente"
+            className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/50"
+          >
+            <ChevronLeft size={16} strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIndex((i) => (i + 1) % apps.length)}
+            aria-label="Application suivante"
+            className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/50"
+          >
+            <ChevronRight size={16} strokeWidth={1.5} />
+          </button>
+        </>
+      )}
       {/* Pagination dots. */}
       {apps.length > 1 && (
         <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
@@ -537,7 +560,7 @@ function HubPage() {
 
       <main className="mx-auto max-w-5xl px-6 pb-16">
         {/* Hero */}
-        <section className="mb-12 flex flex-col gap-4 pt-10 sm:mb-14 sm:flex-row sm:items-center sm:justify-between">
+        <section className="mb-20 flex flex-col gap-4 pt-10 sm:mb-24 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-fg)] sm:text-3xl">
             {getRandomGreeting(user.name, greetingIdx)}
           </h1>
