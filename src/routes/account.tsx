@@ -6,11 +6,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Upload, Camera, Shield, Link2 } from 'lucide-react'
+import { Upload, Camera, Shield, Link2, Unlink } from 'lucide-react'
 import { Navbar } from '~/components/Navbar'
 import { Avatar } from '~/components/Avatar'
+import { GitHubIcon, DiscordIcon } from '~/components/oauth-icons'
 import { useToast } from '~/components/Toast'
 import { authClient } from '~/lib/auth-client'
+import { findLinkedAccount, canUnlinkAccounts } from '~/lib/account-linking'
 import {
   getMe,
   updateMe,
@@ -20,6 +22,15 @@ import {
 } from '~/lib/api-client'
 
 export const Route = createFileRoute('/account')({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { error?: string; errorDescription?: string } => ({
+    error: typeof search.error === 'string' ? search.error : undefined,
+    errorDescription:
+      typeof search.error_description === 'string'
+        ? search.error_description
+        : undefined,
+  }),
   component: ProfilePage,
 })
 
@@ -58,6 +69,65 @@ function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
   })
 }
 
+/** One OAuth provider row in the « Comptes liés » section. */
+function LinkedProviderRow({
+  name,
+  icon,
+  account,
+  canUnlink,
+  pending,
+  onLink,
+  onUnlink,
+}: {
+  name: string
+  icon: React.ReactNode
+  account: { id: string } | undefined
+  canUnlink: boolean
+  pending: boolean
+  onLink: () => void
+  onUnlink: (accountId: string) => void
+}) {
+  return (
+    <div className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className="text-[var(--color-fg-muted)]">{icon}</span>
+        <span className="text-sm text-[var(--color-fg)]">{name}</span>
+        {account && (
+          <span className="inline-flex items-center rounded-full border border-[var(--color-border-strong)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-fg-muted)]">
+            Lié
+          </span>
+        )}
+      </div>
+      {account ? (
+        <button
+          type="button"
+          onClick={() => onUnlink(account.id)}
+          disabled={!canUnlink || pending}
+          title={
+            canUnlink
+              ? undefined
+              : 'Impossible de délier le seul moyen de connexion'
+          }
+          className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+        >
+          <Unlink size={14} strokeWidth={1.5} />
+          Délier
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onLink}
+          disabled={pending}
+          className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] disabled:opacity-50 transition-colors"
+        >
+          <Link2 size={14} strokeWidth={1.5} />
+          Lier
+        </button>
+      )}
+    </div>
+  )
+}
+
 function ProfilePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -78,6 +148,55 @@ function ProfilePage() {
     queryKey: ['config'],
     queryFn: getConfig,
     staleTime: 10_000,
+  })
+
+  const search = Route.useSearch()
+
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await authClient.listAccounts()
+      if (error) {
+        throw new Error(
+          error.message || 'Impossible de charger les comptes liés',
+        )
+      }
+      return data ?? []
+    },
+    enabled: !!session,
+  })
+
+  const linkMutation = useMutation({
+    mutationFn: async (provider: 'github' | 'discord') => {
+      // On success the client redirects to the provider automatically.
+      const { error } = await authClient.linkSocial({
+        provider,
+        callbackURL: '/account',
+        errorCallbackURL: '/account',
+      })
+      if (error) {
+        throw new Error(error.message || 'Échec de la liaison')
+      }
+    },
+    onError: (err) => {
+      toast(err instanceof Error ? err.message : 'Erreur', 'error')
+    },
+  })
+
+  const unlinkMutation = useMutation({
+    mutationFn: async (accountId: string) => {
+      const { error } = await authClient.unlinkAccount({ accountId })
+      if (error) {
+        throw new Error(error.message || 'Échec de la dissociation')
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      toast('Compte dissocié', 'success')
+    },
+    onError: (err) => {
+      toast(err instanceof Error ? err.message : 'Erreur', 'error')
+    },
   })
 
   const [name, setName] = useState('')
@@ -128,6 +247,21 @@ function ProfilePage() {
       navigate({ to: '/login' })
     }
   }, [sessionPending, session, navigate])
+
+  // Surface an OAuth link callback error, then clean the query param so
+  // refreshing the page does not re-trigger the toast.
+  useEffect(() => {
+    if (!search.error) return
+    toast(
+      `Échec de la liaison du compte : ${search.errorDescription ?? search.error}`,
+      'error',
+    )
+    navigate({
+      to: '/account',
+      search: { error: undefined, errorDescription: undefined },
+      replace: true,
+    })
+  }, [search.error, search.errorDescription, toast, navigate])
 
   if (sessionPending || !session || !me) {
     return (
@@ -261,42 +395,26 @@ function ProfilePage() {
           </h2>
           <div className="space-y-2">
             {config?.githubEnabled && (
-              <div className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" className="text-[var(--color-fg-muted)]" aria-hidden="true">
-                    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                  </svg>
-                  <span className="text-sm text-[var(--color-fg)]">GitHub</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    authClient.linkSocial({ provider: 'github' })
-                  }
-                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] transition-colors"
-                >
-                  <Link2 size={14} strokeWidth={1.5} />
-                  Lier
-                </button>
-              </div>
+              <LinkedProviderRow
+                name="GitHub"
+                icon={<GitHubIcon size={18} />}
+                account={findLinkedAccount(accounts, 'github')}
+                canUnlink={canUnlinkAccounts(accounts)}
+                pending={linkMutation.isPending || unlinkMutation.isPending}
+                onLink={() => linkMutation.mutate('github')}
+                onUnlink={(accountId) => unlinkMutation.mutate(accountId)}
+              />
             )}
             {config?.discordEnabled && (
-              <div className="flex items-center justify-between rounded-lg border border-[var(--color-border)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <Link2 size={18} strokeWidth={1.5} className="text-[var(--color-fg-muted)]" />
-                  <span className="text-sm text-[var(--color-fg)]">Discord</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    authClient.linkSocial({ provider: 'discord' })
-                  }
-                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] transition-colors"
-                >
-                  <Link2 size={14} strokeWidth={1.5} />
-                  Lier
-                </button>
-              </div>
+              <LinkedProviderRow
+                name="Discord"
+                icon={<DiscordIcon size={18} />}
+                account={findLinkedAccount(accounts, 'discord')}
+                canUnlink={canUnlinkAccounts(accounts)}
+                pending={linkMutation.isPending || unlinkMutation.isPending}
+                onLink={() => linkMutation.mutate('discord')}
+                onUnlink={(accountId) => unlinkMutation.mutate(accountId)}
+              />
             )}
             {!config?.githubEnabled && !config?.discordEnabled && (
               <p className="text-sm text-[var(--color-muted)]">
