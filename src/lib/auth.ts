@@ -10,6 +10,7 @@ import { db } from '~/db'
 import * as schema from '~/db/schema'
 import { assertPassword } from '~/lib/password'
 import { validateAvatarDataUrl } from '~/lib/avatar-upload'
+import { accountLinking } from '~/lib/account-linking'
 
 /**
  * Runtime feature flags read from the environment.
@@ -249,11 +250,7 @@ export const auth = betterAuth({
   },
 
   account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ['github', 'discord'],
-      allowDifferentEmails: false,
-    },
+    accountLinking,
   },
 
   user: {
