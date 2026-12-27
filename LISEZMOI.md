@@ -47,6 +47,7 @@ L’application démarre sur `http://localhost:3004` aux côtés de PostgreSQL 1
 | [Installation](./docs/setup.md) | Prérequis, variables d’environnement, dev local, Docker Compose, seeding des clients |
 | [Fournisseur OIDC](./docs/oidc.md) | Endpoints, EdDSA/JWKS, PKCE, scopes, grants, consentement, gestion des clients admin |
 | [Architecture](./docs/architecture.md) | Page d’accueil hub, carrousel ASCII, JWT widgets, avatars, liaison OAuth |
+| [Design](./DESIGN.md) | Règles visuelles et design system monochrome Klui |
 | [Crédits](./docs/credits.md) | Bibliothèques et outils open-source propulsant Klui App |
 
 ## Licence
