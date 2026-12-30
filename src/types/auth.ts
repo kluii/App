@@ -69,7 +69,7 @@ export interface PublicConfigDTO {
 
 /** A configured Klui app in the hub launcher. */
 export interface HubAppDTO {
-  id: 'todo' | 'board'
+  id: 'todo' | 'board' | 'note'
   name: string
   description: string
   url: string
@@ -84,4 +84,4 @@ export interface HubWidgetDTO {
 }
 
 /** Aggregated widget response keyed by app id. */
-export type HubWidgetsDTO = Partial<Record<'todo' | 'board', HubWidgetDTO>>
+export type HubWidgetsDTO = Partial<Record<'todo' | 'board' | 'note', HubWidgetDTO>>
