@@ -46,6 +46,7 @@ All configuration is via environment variables. See [`.env.example`](../.env.exa
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth app credentials. Callback URL: `https://app.klui.fr/api/auth/callback/discord`. | — (disabled) |
 | `KLUI_TODO_URL` | Base URL of Klui Todo (e.g. `https://todo.klui.fr`). Enables the app in the hub launcher and widgets. | — (omitted) |
 | `KLUI_BOARD_URL` | Base URL of Klui Board (e.g. `https://board.klui.fr`). Enables the app in the hub launcher and widgets. | — (omitted) |
+| `KLUI_NOTE_URL` | Base URL of Klui Note (e.g. `https://note.klui.fr`). Enables the app in the hub launcher and widgets. | — (omitted) |
 | `KLUI_OAUTH_INSECURE_REDIRECT_ORIGINS` | Comma-separated list of client app origins allowed to use plain-`http://` OAuth redirect URIs. **For local LAN/test deployments only** — leave empty in production to keep the strict HTTPS-only policy. | — (strict) |
 | `PORT` | HTTP port to listen on. | `3004` |
 | `HOST` | Host interface to bind. | `0.0.0.0` |
@@ -86,9 +87,10 @@ To make an app appear in the hub launcher and enable widget data, set its URL on
 ```bash
 KLUI_TODO_URL=https://todo.klui.fr
 KLUI_BOARD_URL=https://board.klui.fr
+KLUI_NOTE_URL=https://note.klui.fr
 ```
 
-The hub then fetches `${KLUI_TODO_URL}/api/v1/widget` (and likewise for Board) using a short-lived EdDSA JWT bearing the app's audience (`klui-todo` / `klui-board`), signed with the same key published at `/api/auth/jwks`.
+The hub then fetches `${KLUI_TODO_URL}/api/v1/widget` (and likewise for Board and Note) using a short-lived EdDSA JWT bearing the app's audience (`klui-todo` / `klui-board` / `klui-note`), signed with the same key published at `/api/auth/jwks`.
 
 ## Scripts
 
