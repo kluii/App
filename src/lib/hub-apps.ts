@@ -40,7 +40,7 @@ const APP_DEFS: Record<
   KLUI_NOTE_URL: {
     id: 'note',
     name: 'Klui Note',
-    description: 'Markdown notes & folder-scoped MCP',
+    description: 'Vos notes Markdown et dossiers MCP',
     icon: 'notebook-pen',
     aud: 'klui-note',
   },
