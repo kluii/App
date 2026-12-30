@@ -9,7 +9,7 @@
  */
 
 export interface HubApp {
-  id: 'todo' | 'board'
+  id: 'todo' | 'board' | 'note'
   name: string
   description: string
   url: string
@@ -21,7 +21,7 @@ export interface HubApp {
 /** Raw env var name → app metadata. */
 const APP_DEFS: Record<
   string,
-  { id: 'todo' | 'board'; name: string; description: string; icon: string; aud: string }
+  { id: 'todo' | 'board' | 'note'; name: string; description: string; icon: string; aud: string }
 > = {
   KLUI_TODO_URL: {
     id: 'todo',
@@ -36,6 +36,13 @@ const APP_DEFS: Record<
     description: 'Vos tableaux et cartes récentes',
     icon: 'kanban',
     aud: 'klui-board',
+  },
+  KLUI_NOTE_URL: {
+    id: 'note',
+    name: 'Klui Note',
+    description: 'Markdown notes & folder-scoped MCP',
+    icon: 'notebook-pen',
+    aud: 'klui-note',
   },
 }
 
@@ -85,7 +92,7 @@ export function getHubApps(
 
 /** Look up a single configured app by id. */
 export function getHubApp(
-  id: 'todo' | 'board',
+  id: 'todo' | 'board' | 'note',
   env: Record<string, string | undefined> = process.env,
 ): HubApp | null {
   return getHubApps(env).find((a) => a.id === id) ?? null

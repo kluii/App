@@ -92,6 +92,27 @@ describe('getHubApps', () => {
     expect(apps.map((a) => a.id)).toEqual(['todo', 'board'])
   })
 
+  it('includes note when KLUI_NOTE_URL is set', () => {
+    const apps = getHubApps({ KLUI_NOTE_URL: 'https://note.klui.fr' })
+    expect(apps).toHaveLength(1)
+    expect(apps[0]).toMatchObject({
+      id: 'note',
+      name: 'Klui Note',
+      url: 'https://note.klui.fr',
+      aud: 'klui-note',
+    })
+  })
+
+  it('includes all three apps when all env vars are set', () => {
+    const apps = getHubApps({
+      KLUI_TODO_URL: 'https://todo.klui.fr',
+      KLUI_BOARD_URL: 'https://board.klui.fr',
+      KLUI_NOTE_URL: 'https://note.klui.fr',
+    })
+    expect(apps).toHaveLength(3)
+    expect(apps.map((a) => a.id)).toEqual(['todo', 'board', 'note'])
+  })
+
   it('normalizes URLs (trailing slash stripped)', () => {
     const apps = getHubApps({ KLUI_TODO_URL: 'https://todo.klui.fr/' })
     expect(apps[0].url).toBe('https://todo.klui.fr')
@@ -117,5 +138,12 @@ describe('getHubApp', () => {
   it('returns null when not configured', () => {
     expect(getHubApp('todo', {})).toBeNull()
     expect(getHubApp('board', { KLUI_TODO_URL: 'https://todo.klui.fr' })).toBeNull()
+    expect(getHubApp('note', {})).toBeNull()
+  })
+
+  it('returns the note app when configured', () => {
+    const app = getHubApp('note', { KLUI_NOTE_URL: 'https://note.klui.fr' })
+    expect(app).not.toBeNull()
+    expect(app?.id).toBe('note')
   })
 })
