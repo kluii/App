@@ -15,6 +15,7 @@ import {
   User,
   CheckSquare,
   Kanban,
+  NotebookPen,
   Command,
   AlertCircle,
   ChevronLeft,
@@ -41,6 +42,7 @@ export const Route = createFileRoute('/')({
 const APP_ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
   'check-square': CheckSquare,
   kanban: Kanban,
+  'notebook-pen': NotebookPen,
 }
 
 function getAppIcon(icon: string): React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> {
@@ -228,7 +230,7 @@ function CommandPalette({
 // ---------------------------------------------------------------------------
 
 /** Stable art seed per app, so each featured app gets its own sky. */
-const BANNER_SEEDS: Record<string, number> = { todo: 11, board: 29 }
+const BANNER_SEEDS: Record<string, number> = { todo: 11, board: 29, note: 43 }
 
 /** Banner preset per app; prism is the fallback for future apps. */
 const BANNER_PRESETS: Record<string, AsciiPresetId> = { board: 'aurora', todo: 'nebula' }
@@ -621,7 +623,7 @@ function HubPage() {
               Aucune application Klui configurée
             </p>
             <p className="text-xs text-[var(--color-muted)]">
-              Définissez KLUI_TODO_URL ou KLUI_BOARD_URL pour les voir apparaître ici
+              Définissez KLUI_TODO_URL, KLUI_BOARD_URL ou KLUI_NOTE_URL pour les voir apparaître ici
             </p>
           </div>
         )}

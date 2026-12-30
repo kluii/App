@@ -15,6 +15,7 @@ services:
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       KLUI_TODO_URL: ${KLUI_TODO_URL:-}
       KLUI_BOARD_URL: ${KLUI_BOARD_URL:-}
+      KLUI_NOTE_URL: ${KLUI_NOTE_URL:-}
       NODE_ENV: production
       PORT: 3004
       HOST: 0.0.0.0
